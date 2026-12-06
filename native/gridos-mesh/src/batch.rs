@@ -26,7 +26,7 @@ pub fn merkle_levels(leaves: Vec<Hash>) -> Vec<Vec<Hash>> {
     let mut lv = vec![leaves];
     while lv.last().unwrap().len() > 1 {
         let cur = lv.last().unwrap();
-        let mut nxt = Vec::with_capacity((cur.len() + 1) / 2);
+        let mut nxt = Vec::with_capacity(cur.len().div_ceil(2));
         for i in (0..cur.len()).step_by(2) {
             nxt.push(if i + 1 < cur.len() {
                 h(0x01, &[&cur[i], &cur[i + 1]])

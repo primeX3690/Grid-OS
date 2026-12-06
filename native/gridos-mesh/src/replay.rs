@@ -32,7 +32,7 @@ impl ReplayWindow {
         Self {
             size: size as u64,
             highest: 0,
-            bits: vec![0; (size + 63) / 64],
+            bits: vec![0; size.div_ceil(64)],
         }
     }
     pub fn highest(&self) -> u64 {

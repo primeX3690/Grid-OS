@@ -13,6 +13,7 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: "20" }
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq mosquitto     # real broker for the MQTT-over-TLS tests (they skip without it)
+      - run: python -m pip install --upgrade pip
       - run: pip install -e ".[api,dev,field,iec61850,supply]"
       - run: pytest -q
       - name: configuration, data templates and ledger exports are valid
@@ -35,6 +36,7 @@ jobs:
         with: { python-version: "3.12" }
       - uses: actions/setup-node@v4
         with: { node-version: "20" }
+      - run: python -m pip install --upgrade pip
       - run: pip install -e ".[api,dev,supply]"
       - name: pip-audit (installed environment, fails on any known vulnerability)
         run: python tools/audit.py --python

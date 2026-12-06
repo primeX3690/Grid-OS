@@ -382,7 +382,7 @@ pub fn check_trace(
             bad.push(format!("unknown phase {ph}"));
             continue;
         }
-        if !legal_after(prev).map_or(false, |l| l.contains(&ph)) {
+        if !legal_after(prev).is_some_and(|l| l.contains(&ph)) {
             bad.push(format!("illegal transition {prev} -> {ph} at t={t:?}"));
         }
         if t < t_prev - 1e-9 {
