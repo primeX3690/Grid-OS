@@ -1,0 +1,42 @@
+{
+ "unused_imports": {},
+ "duplicate_bodies": [
+  [
+   "src/gridos/sim/render.py:52 lines",
+   "src/gridos/sim/video_v2.py:99 lines"
+  ],
+  [
+   "src/gridos/sim/render.py:64 a1",
+   "src/gridos/sim/video_v2.py:105 a1"
+  ],
+  [
+   "src/gridos/sim/render.py:151 draw",
+   "src/gridos/sim/video_v2.py:192 draw"
+  ]
+ ],
+ "unreferenced_defs": [
+  "src/gridos/dataplane/tsdb.py:39 def write_summary",
+  "src/gridos/l1_twin/der_gateway.py:58 def energy_needed_kwh",
+  "src/gridos/l1_twin/dlr.py:92 def three_phase_mva_static",
+  "src/gridos/l1_twin/hil.py:49 class OpalRTTransport",
+  "src/gridos/l1_twin/hil_channelmap.py:83 def from_profile",
+  "src/gridos/l1_twin/hvdc_mtdc_dyn.py:208 class MTDCDynController",
+  "src/gridos/l1_twin/iec104.py:331 def testfr",
+  "src/gridos/l1_twin/ieee2030_5.py:129 def do_PUT",
+  "src/gridos/l1_twin/machine.py:284 def eigenvalues",
+  "src/gridos/l1_twin/pmu.py:282 class ModbusRegisterBackend",
+  "src/gridos/l1_twin/pmu.py:323 def clear_limit",
+  "src/gridos/l1_twin/sunspec.py:99 def clear_power_limit",
+  "src/gridos/l2_mesh/fhss.py:37 def slot_of",
+  "src/gridos/l3_packets/quantizer.py:84 def rate_hz",
+  "src/gridos/l4_ai/anomaly_trigger.py:154 def update_vcpi",
+  "src/gridos/l4_ai/anomaly_trigger.py:81 def bus_vcpi",
+  "src/gridos/l4_ai/islanding.py:54 def node_net_export",
+  "src/gridos/l4_ai/priority_sched.py:31 def max_fraction",
+  "src/gridos/l5_intel/fleet.py:224 def publish_to_mesh",
+  "src/gridos/l5_intel/fleet.py:230 def agent_applier",
+  "src/gridos/l5_intel/forecast_ext.py:48 def from_dates",
+  "src/gridos/l5_intel/green_audit.py:73 def mix_from_area",
+  "src/gridos/l5_intel/real_data.py:91 def write_provenance"
+ ]
+}

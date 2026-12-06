@@ -1,0 +1,11 @@
+{
+  "as_of": "2026-11-26",
+  "purpose": "Public anchors for the wildfire module. Segment-level ignition history is NOT public in usable form here: the utility's own records (or the GIS/risk-event data utilities file with California Energy Safety) are needed to calibrate a threshold; use gridos.l4_ai.wildfire_psps.load_ignition_csv + calibrate_threshold.",
+  "anchors": [
+    {"fact": "PG&E recorded 57 CPUC-reportable ignitions in High Fire Threat Districts in 2025, the fewest since its first full tracking year (2015); vegetation contact and equipment failure are the two leading drivers over seven years", "source": "PG&E 2025 WMP Annual Implementation Report", "url": "https://www.pge.com/assets/pge/docs/outages-and-safety/outage-preparedness-and-support/2025-wmp-annual-implementation-report.pdf", "self_reported": true},
+    {"fact": "PG&E reports a 68 % weather-normalised reduction in reportable ignitions on primary distribution conductor when Enhanced Powerline Safety Settings (fast-trip) are enabled, 2022", "source": "PG&E Wildfire Mitigation Plan executive summary", "url": "https://PGE.com/assets/pge/docs/outages-and-safety/outage-preparedness-and-support/wildfire-mitigation-plan-executive-summary.pdf", "self_reported": true},
+    {"fact": "SDG&E registered 23 reportable fires in 2017 and 26 in 2018", "source": "Energy Safety docket filing", "url": "https://energysafety.ca.gov/wp-content/uploads/docs/misc/docket/273391829.pdf"},
+    {"fact": "CPUC treats PSPS as a measure of last resort with guidelines for its use; D.14-02-015 created the fire incident data collection plan", "source": "CPUC wildfire page", "url": "https://www.cpuc.ca.gov/industries-and-topics/wildfires"}
+  ],
+  "csv_schema_for_calibration": ["segment", "ts", "ignition", "gust_ms", "rh_pct", "fuel_moisture_pct", "veg_index", "exposure"]
+}

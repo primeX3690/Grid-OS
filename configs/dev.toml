@@ -1,0 +1,18 @@
+[system]
+freq_hz = 50
+
+[hil]
+enabled = false
+backend = "loopback"
+
+[parallel]
+workers = 2
+backend = "process"
+
+[ledger]
+path = "ledger-dev.json"
+
+[api]
+host = "127.0.0.1"
+port = 8080
+auth = "open"

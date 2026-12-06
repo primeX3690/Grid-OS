@@ -1,0 +1,19 @@
+{
+  "system_base_mva": 100.0,
+  "exchange_step_seconds": 0.5,
+  "aggregate_areas": [
+    {"area_id": 1, "name": "North_Industrial_Zone", "buses": [1, 2, 3, 4, 5]},
+    {"area_id": 2, "name": "Central_Commercial_Hub", "buses": [6, 7, 8, 9, 10]},
+    {"area_id": 3, "name": "South_Residential_Grid", "buses": [11, 12, 13, 14, 15]}
+  ],
+  "transmission_lines": [
+    {"line_id": "L1-6", "from_bus": 1, "to_bus": 6, "r_pu": 0.005, "x_pu": 0.025, "thermal_limit_mva": 500},
+    {"line_id": "L2-7", "from_bus": 2, "to_bus": 7, "r_pu": 0.006, "x_pu": 0.030, "thermal_limit_mva": 450},
+    {"line_id": "L6-11", "from_bus": 6, "to_bus": 11, "r_pu": 0.008, "x_pu": 0.040, "thermal_limit_mva": 300},
+    {"line_id": "L10-15", "from_bus": 10, "to_bus": 15, "r_pu": 0.004, "x_pu": 0.022, "thermal_limit_mva": 600}
+  ],
+  "cascade_protection_defaults": {
+    "overcurrent_threshold_pu": 1.25,
+    "breaker_trip_delay_seconds": 0.5
+  }
+}

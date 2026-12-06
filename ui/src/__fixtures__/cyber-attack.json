@@ -1,0 +1,1 @@
+{"connectivity":1.0,"detected_at_s":{"n02":12,"n07":1},"forger":"n07","killed":"n11","liar":"n02","partition":{"acyclic":true,"converged_after_heal":true,"diverged_during_split":true,"ledger_size":300,"links_cut":6,"links_healed":6,"txs_reconciled":1456},"stats":{"cert_rejected":0,"dropped":4281,"rejected":829,"sent":49847},"wrongly_quarantined":[]}

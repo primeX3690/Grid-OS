@@ -1,0 +1,16 @@
+{
+ "authorising_party": "EXAMPLE-SYNTHETIC national focal point",
+ "host_country": "NP",
+ "activity_id": "EXAMPLE-ACTIVITY",
+ "vintage_from": 2026,
+ "vintage_to": 2028,
+ "cap_tco2e": 100000,
+ "authorised_uses": [
+  "NDC"
+ ],
+ "acquirers": [
+  "IN"
+ ],
+ "letter_reference": "EXAMPLE-SYNTHETIC",
+ "issue_date": "2026-01-01"
+}

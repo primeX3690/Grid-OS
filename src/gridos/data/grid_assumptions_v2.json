@@ -1,0 +1,13 @@
+{
+  "_note": "Assumptions for the area-level spec (src/gridos/data/area_grid_spec.json). The spec has capacities and line limits but no unit sizes, line impedance, ramp rates, load composition or breaker timing.",
+  "unit_size_mw_nameplate": 200.0,
+  "line_x_pu": 0.03,
+  "unit_ramp_mw_s": 50.0,
+  "inertia_h_s": 4.0,
+  "turbine_lag_s": 1.0,
+  "breaker_trip_delay_s": 0.5,
+  "load_priority_shares": [["CRITICAL", 0.20], ["ESSENTIAL", 0.20], ["NORMAL", 0.20], ["NORMAL", 0.20], ["DEFERRABLE", 0.20]],
+  "contingency": {"area": 2, "units_lost": 1, "time_s": 2.0},
+  "hold_demand_after_s": 2.0,
+  "n_minus_1_margin_mw": 10.0
+}

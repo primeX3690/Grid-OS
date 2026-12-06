@@ -1,0 +1,15 @@
+[package]
+name = "gridos-mesh"
+description = "GRID-OS L2 data plane: replay window, Merkle-batched Ed25519 verification, transaction id/signature checks (conformance-tested against the Python mesh)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+sha3 = "=0.10.8"
+ed25519-dalek = { version = "=2.1.1", default-features = false, features = ["std", "fast"] }
+
+[dev-dependencies]
+serde = { version = "=1.0.197", features = ["derive"] }
+serde_json = { version = "=1.0.114", features = ["float_roundtrip"] }

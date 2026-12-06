@@ -1,0 +1,6 @@
+{
+ "synthetic": true,
+ "netback_frac": 0.4,
+ "scenario": "refinery_lowest",
+ "note": "DEMO VALUE ONLY. The net-back fraction is a project fact (site-gate value / contract price) that the code deliberately has no default for. Replace with the project's own number."
+}

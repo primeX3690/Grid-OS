@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GRID-OS · Operator Dashboard</title>
+<style>
+:root{--bg:#0b1220;--card:#121c30;--fg:#e8eef9;--mut:#8aa0c0;--acc:#38bdf8;--ok:#22c55e;--warn:#f97316;--bad:#ef4444;--line:#24334f}
+@media(prefers-color-scheme:light){:root{--bg:#f3f6fb;--card:#fff;--fg:#0f172a;--mut:#51627f;--line:#d5deec}}
+*{box-sizing:border-box}body{margin:0;font:14px/1.45 system-ui,sans-serif;background:var(--bg);color:var(--fg)}
+header{padding:14px 18px;display:flex;flex-wrap:wrap;gap:12px;align-items:center;border-bottom:1px solid var(--line)}
+h1{font-size:18px;margin:0}h2{font-size:14px;margin:0 0 8px;color:var(--mut);font-weight:600}
+.pill{padding:2px 10px;border-radius:99px;background:var(--card);border:1px solid var(--line);font-size:12px}
+main{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:12px;padding:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;min-width:0}
+.kpis{display:flex;flex-wrap:wrap;gap:8px 18px;margin-bottom:8px}.kpi b{display:block;font-size:20px}.kpi span{color:var(--mut);font-size:12px}
+canvas{width:100%;height:190px;display:block}svg{width:100%;height:230px}
+table{width:100%;border-collapse:collapse;font-size:12px}td,th{padding:4px 6px;border-bottom:1px solid var(--line);text-align:right}th:first-child,td:first-child{text-align:left}
+.ok{color:var(--ok)}.bad{color:var(--bad)}.legend{font-size:12px;color:var(--mut)}.legend i{display:inline-block;width:10px;height:3px;margin:0 4px 2px 10px}
+select,button{background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:5px 9px}
+.wide{grid-column:1/-1}
+.card.active{outline:2px solid var(--acc);box-shadow:0 0 0 5px rgba(56,189,248,.22)}
+#demobar{padding:10px 18px;border-bottom:1px solid var(--line);display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+#demobar button.on{background:var(--acc);color:#001}
+#narr{flex-basis:100%;color:var(--mut);font-size:13px}
+.steps li{margin:2px 0}.steps{margin:6px 0 0 16px;padding:0;font-size:12px}
+</style></head><body>
+<header><h1>⚡ GRID-OS</h1><span class="pill" id="kem">…</span><span class="pill" id="ver"></span>
+<span class="pill">L1 Twin · L2 Mesh · L3 Packets · L4 AI · L5 Intelligence</span></header>
+<div id="demobar"><b>Demo mode</b><span id="actbtns"></span><button id="play">▶ play 6 acts</button>
+<video id="vid" controls style="display:none;max-width:280px"></video><div id="narr">Pick an act: the matching dashboard panel lights up, in the same order as the video.</div></div>
+<main>
+<div class="card" id="p_ops"><h2>① Operations overview — normal state</h2><div class="kpis" id="k_ops"></div><canvas id="c_ops"></canvas><div class="legend" id="l_ops"></div></div>
+<div class="card" id="p_cosim"><h2>② Co-simulation exchange &amp; communications failure</h2><div class="kpis" id="k_cosim"></div><canvas id="c_cosim"></canvas><div class="legend">per-step delivery latency (s) — exchange window is 0.5 s</div><div class="legend" id="l_cosim"></div></div>
+<div class="card" id="p_cascade"><h2>③ Cascade start — no automation</h2><div class="kpis" id="k_cascade"></div><canvas id="c_cascade"></canvas><div class="legend"><i style="background:var(--warn)"></i>Line B (L2-7)<i style="background:var(--acc)"></i>Line A (L1-6)<i style="background:var(--mut)"></i>L6-11<i style="background:var(--ok)"></i>L10-15 · dashed = 125 % trip level</div><ol class="steps" id="s_cascade"></ol></div>
+<div class="card" id="p_guard"><h2>④ GRID-OS stops the cascade at step 3</h2><div class="kpis" id="k_guard"></div><canvas id="c_guard"></canvas><div class="legend"><i style="background:var(--warn)"></i>Line B (L2-7)<i style="background:var(--acc)"></i>Line A (L1-6) · dashed = 125 % trip level</div><ol class="steps" id="s_guard"></ol></div>
+<div class="card" id="p_vh"><h2>⑤ Voltage control &amp; over-excitation limiter timing</h2><div class="kpis" id="k_vh"></div><canvas id="c_vh"></canvas><div class="legend"><i style="background:var(--warn)"></i>no control<i style="background:var(--ok)"></i>OLTC + shunts<i style="background:var(--acc)"></i>+ inverse-time OEL (min bus voltage, pu)</div><div class="legend" id="l_vh"></div></div>
+<div class="card" id="p_hvdc"><h2>⑥ HVDC support &amp; DC-line transients</h2><div class="kpis" id="k_hvdc"></div><canvas id="c_hvdc"></canvas><div class="legend"><i style="background:var(--warn)"></i>DC pole-to-pole fault: link power (MW)<i style="background:var(--acc)"></i>AC dip at inverter</div><canvas id="c_hvdc2"></canvas><div class="legend" id="l_hvdc"></div></div>
+<div class="card" id="p_prot"><h2>⑦ Generator protection &amp; load-shedding coordination</h2><div class="kpis" id="k_prot"></div><canvas id="c_prot"></canvas><div class="legend"><i style="background:var(--ok)"></i>with UFLS ladder<i style="background:var(--warn)"></i>without (machines trip at 47.5 Hz)</div><div class="legend" id="l_prot"></div></div>
+<div class="card" id="p_replay"><h2>⑧ Stabilized — your two datasets</h2><div class="kpis" id="k_replay"></div><div id="t_replay"></div><hr style="border-color:var(--line)"><div class="kpis" id="k_adeq"></div><canvas id="c_adeq"></canvas><div class="legend"><i style="background:var(--warn)"></i>no automation<i style="background:var(--ok)"></i>GRID-OS adequacy guard (area-2 frequency, unit lost at 2 s)</div><div class="legend" id="l_adeq"></div><div id="t_adeq"></div></div>
+<div class="card"><h2>Synthetic inertia — loss of 40 MW unit</h2><div class="kpis" id="k_si"></div><canvas id="c_si"></canvas>
+<div class="legend"><i style="background:var(--warn)"></i>without<i style="background:var(--ok)"></i>GRID-OS</div></div>
+<div class="card"><h2>Total network outage — autonomous edge</h2><div class="kpis" id="k_nd"></div><canvas id="c_nd"></canvas></div>
+<div class="card"><h2>Autonomous black start</h2><div class="kpis" id="k_bs"></div><canvas id="c_bs"></canvas>
+<div class="legend"><i style="background:var(--acc)"></i>restored load (MW)<i style="background:var(--ok)"></i>frequency (scaled)</div></div>
+<div class="card"><h2>Cross-border energy packets (50↔60 Hz via HVDC)</h2><div class="kpis" id="k_xb"></div><svg id="map" viewBox="0 0 400 230"></svg></div>
+<div class="card"><h2>Cyber / EMP / partition resilience (DAG mesh)</h2><div class="kpis" id="k_cy"></div><div id="cy_txt" class="legend"></div></div>
+<div class="card"><h2>Bus-level power flow <select id="case"><option>ieee14</option><option>ieee30</option><option selected>ieee118</option><option>ieee300</option></select></h2>
+<div class="kpis" id="k_pf"></div><canvas id="c_pf"></canvas><div class="legend">bus voltage magnitude (pu)</div></div>
+<div class="card"><h2>Scale proof <select id="nm"><option value="200000">200k</option><option value="1000000" selected>1M</option><option value="2000000">2M</option></select>
+<button id="runscale">run</button></h2><div class="kpis" id="k_sc"></div><div class="legend" id="sc_txt">Edge shards compute locally; central layer merges only aggregates.</div></div>
+<div class="card"><h2>Coupled grid — frequency twin ↔ IEEE-30 power flow</h2><div class="kpis" id="k_cp"></div><canvas id="c_cp"></canvas>
+<div class="legend"><i style="background:var(--ok)"></i>Z1 secure ratings<i style="background:var(--warn)"></i>Z1 stressed (cascade)<i style="background:var(--acc)"></i>Z0 stressed</div><div class="legend" id="cp_txt"></div></div>
+<div class="card"><h2>Meter communications under loss</h2><div class="kpis" id="k_cm"></div><div class="legend" id="cm_txt"></div></div>
+<div class="card wide" id="p_v2"><h2>v2 — live stream &amp; scenario builder <span class="pill" id="v2who">not signed in</span></h2>
+<div id="v2login"><input id="v2u" placeholder="user" autocomplete="username"> <input id="v2p" type="password" placeholder="password" autocomplete="current-password"> <button id="v2in">sign in</button> <span class="legend" id="v2msg"></span></div>
+<div id="v2main" style="display:none"><div class="kpis" id="k_v2"></div>
+<textarea id="v2spec" spellcheck="false" style="width:100%;height:170px;background:#0b1220;color:#cbd5e1;border:1px solid var(--line);font:12px monospace"></textarea>
+<div><button id="v2check">validate</button> <button id="v2go">▶ stream live</button> <button id="v2stop">■ stop</button>
+<select id="v2inj"><option value="">inject event…</option><option value='{"type":"unit_trip","area":"North","unit":"gas-1"}'>trip gas-1 (North)</option><option value='{"type":"load_step","area":"South","mw":60}'>+60 MW load (South)</option><option value='{"type":"renewable_drop","area":"South","factor":0.5}'>renewables ×0.5 (South)</option></select>
+<button id="v2out">sign out</button></div><canvas id="c_v2"></canvas><div class="legend" id="l_v2"></div><div class="legend" id="v2log" style="max-height:110px;overflow:auto"></div></div></div>
+<div class="card wide"><h2>Regulatory sandbox — same incident, each national grid code</h2><div id="sandbox">loading…</div></div>
+</main>
+<script>
+const $=id=>document.getElementById(id), css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const kpi=(el,items)=>$(el).innerHTML=items.map(([v,l,c])=>`<div class="kpi"><b class="${c||''}">${v}</b><span>${l}</span></div>`).join('');
+const get=u=>fetch(u).then(r=>r.json());
+function line(id,x,series,{ymin,ymax,hline}={}){const c=$(id),d=devicePixelRatio||1,w=c.clientWidth,h=c.clientHeight;c.width=w*d;c.height=h*d;
+ const g=c.getContext('2d');g.scale(d,d);g.clearRect(0,0,w,h);const all=series.flatMap(s=>s.y);
+ ymin=ymin??Math.min(...all);ymax=ymax??Math.max(...all);const pad=28,X=v=>pad+(v-x[0])/(x[x.length-1]-x[0])*(w-pad-6),Y=v=>h-18-(v-ymin)/(ymax-ymin||1)*(h-26);
+ g.strokeStyle=css('--line');g.fillStyle=css('--mut');g.font='10px sans-serif';
+ for(let i=0;i<=4;i++){const v=ymin+(ymax-ymin)*i/4,yy=Y(v);g.beginPath();g.moveTo(pad,yy);g.lineTo(w-6,yy);g.stroke();g.fillText(v.toFixed(Math.abs(ymax-ymin)<5?1:0),0,yy+3)}
+ if(hline!=null){g.setLineDash([4,3]);g.beginPath();g.moveTo(pad,Y(hline));g.lineTo(w-6,Y(hline));g.stroke();g.setLineDash([])}
+ series.forEach(s=>{g.strokeStyle=s.color;g.lineWidth=1.8;g.beginPath();s.y.forEach((v,i)=>i?g.lineTo(X(x[i]),Y(v)):g.moveTo(X(x[i]),Y(v)));g.stroke()})}
+function bars(id,y,{ymin,ymax}){const c=$(id),d=devicePixelRatio||1,w=c.clientWidth,h=c.clientHeight;c.width=w*d;c.height=h*d;const g=c.getContext('2d');g.scale(d,d);g.clearRect(0,0,w,h);
+ const bw=(w-34)/y.length;g.fillStyle=css('--mut');g.font='10px sans-serif';[ymin,(ymin+ymax)/2,ymax].forEach(v=>g.fillText(v.toFixed(2),0,h-18-(v-ymin)/(ymax-ymin)*(h-26)+3));
+ y.forEach((v,i)=>{const hh=Math.max(1,(v-ymin)/(ymax-ymin)*(h-26));g.fillStyle=(v<0.95||v>1.05)?css('--warn'):css('--acc');g.fillRect(30+i*bw,h-18-hh,Math.max(1,bw-1),hh)})}
+const P={IN:[330,60],NP:[330,150],EU:[70,40],UAE:[200,185],KSA:[70,150]};
+function map(d){const s=$('map');let h='';d.routes.forEach(r=>{const a=P[r.path[0]],b=P[r.path[r.path.length-1]],w=1+r.sent/400;
+ h+=`<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="${css('--acc')}" stroke-width="${w}" opacity=".85"/><text x="${(a[0]+b[0])/2}" y="${(a[1]+b[1])/2-4}" fill="${css('--fg')}" font-size="10" text-anchor="middle">${Math.round(r.sent)} MW</text>`});
+ for(const[n,[x,y]]of Object.entries(P)){const a=d.areas[n],c=a.import_mw>=0?css('--warn'):css('--ok');h+=`<circle cx="${x}" cy="${y}" r="22" fill="${c}"/><text x="${x}" y="${y-1}" text-anchor="middle" font-size="11" font-weight="700" fill="#000">${n}</text><text x="${x}" y="${y+11}" text-anchor="middle" font-size="9" fill="#000">${a.f_nom} Hz</text>`}s.innerHTML=h}
+async function pf(){const c=$('case').value,d=await get('/powerflow/'+c);kpi('k_pf',[[d.buses,'buses'],[d.iterations,'NR iterations'],[d.min_vm+' / '+d.max_vm,'min / max V (pu)'],[d.loss_mw+' MW','losses'],
+ [d.n_minus_1.secure+'/'+(d.n_minus_1.secure+d.n_minus_1.violation+d.n_minus_1.islanding+d.n_minus_1.diverged),'N-1 secure (islanding '+d.n_minus_1.islanding+')'],[d.margin.secure_k+'×','secure load margin']]);
+ bars('c_pf',d.vm,{ymin:Math.min(0.85,d.min_vm),ymax:Math.max(1.1,d.max_vm)})}
+async function init(){
+ get('/health').then(h=>{$('kem').textContent=(h.pqc_active?'🔐 PQC active · ':'⚠ classical · ')+h.kem;$('ver').textContent='v'+h.version});
+ get('/traces/synthetic-inertia').then(d=>{kpi('k_si',[[d.nadir_off.toFixed(2)+' Hz','nadir without','bad'],[d.nadir_on.toFixed(2)+' Hz','nadir GRID-OS','ok'],[d.rocof_off.toFixed(1)+' → '+d.rocof_on.toFixed(1),'RoCoF Hz/s']]);
+  const n=d.t.findIndex(v=>v>30);line('c_si',d.t.slice(0,n),[{y:d.f_off.slice(0,n),color:css('--warn')},{y:d.f_on.slice(0,n),color:css('--ok')}],{ymin:47.8,ymax:50.4,hline:50})});
+ get('/traces/network-down').then(d=>{kpi('k_nd',[[d.blackout_avoided?'avoided':'BLACKOUT','blackout',d.blackout_avoided?'ok':'bad'],[d.nadir.toFixed(2)+' Hz','nadir'],[d.final.toFixed(2)+' Hz','recovered (no comms)'],[d.ufls.length,'local shed actions']]);
+  line('c_nd',d.t,[{y:d.f,color:css('--acc')}],{ymin:48.5,ymax:50.4,hline:50})});
+ get('/traces/black-start').then(d=>{kpi('k_bs',[[d.completed?'restored':'FAILED','240 MW area',d.completed?'ok':'bad'],[(d.duration_s/60).toFixed(1)+' min','duration'],[d.events.length,'autonomous steps']]);
+  line('c_bs',d.t,[{y:d.load,color:css('--acc')},{y:d.f.map(v=>(v-48)*100),color:css('--ok')}],{ymin:0,ymax:260})});
+ get('/traces/cross-border').then(d=>{kpi('k_xb',[[d.routes.length,'routes'],[d.loss_mw+' MW','conversion/line losses'],[d.avoided_t+' t','CO₂ avoided / 15 min'],[d.carbon_txs_on_ledger,'carbon txs on every DAG ledger',d.chain_ok?'ok':'bad']]);map(d)});
+ get('/traces/cyber-attack').then(d=>{const p=d.partition;kpi('k_cy',[[(d.detected_at_s[d.forger]??'–')+' s','forged node quarantined'],[(d.detected_at_s[d.liar]??'–')+' s','false-data node quarantined'],[d.wrongly_quarantined.length,'honest nodes wrongly cut',d.wrongly_quarantined.length?'bad':'ok'],[(d.connectivity*100)+'%','connected after EMP loss'],[p.converged_after_heal?'converged':'DIVERGED','ledgers after partition heal',p.converged_after_heal?'ok':'bad']]);
+  $('cy_txt').textContent=`Partition test: ${p.links_cut} links cut, replicas diverged=${p.diverged_during_split}, ${p.txs_reconciled} txs reconciled after healing. Mesh traffic: ${d.stats.sent} sent, ${d.stats.dropped} dropped (jamming), ${d.stats.rejected} rejected.`});
+ get('/sandbox/compare').then(rows=>{$('sandbox').innerHTML='<table><tr><th>Grid code</th><th>Hz</th><th>nadir</th><th>max dev</th><th>RoCoF</th><th>% in band</th><th>result</th></tr>'+rows.map(r=>`<tr><td>${r.code}</td><td>${r.f_nom}</td><td>${r.nadir_hz}</td><td>${r.max_dev_hz}</td><td>${r.max_rocof}</td><td>${r.pct_in_band}</td><td class="${r.compliant?'ok':'bad'}">${r.compliant?'compliant':'violates: '+r.violations.join('; ')}</td></tr>`).join('')+'</table><div class="legend">Grid-code values are illustrative (verified=false) — load operator-published codes before any regulatory claim.</div>'});
+ get('/traces/coupled').then(d=>{const a=d.secure,b=d.stressed,trips=b.events.filter(e=>e[1]==='TRIP').length;
+  kpi('k_cp',[[a.events.length?'TRIPS':'secure','normal ratings (+50% surge)',a.events.length?'bad':'ok'],[trips+' trips','tight ratings (+150% surge)','bad'],[b.lost_load_mw.toFixed(0)+' MW','load lost to islanding'],[Object.entries(b.energized).filter(([k,v])=>!v).map(x=>x[0]).join(',')||'none','blacked-out zones']]);
+  line('c_cp',a.t,[{y:a.f1,color:css('--ok')},{y:b.f1,color:css('--warn')},{y:b.f0,color:css('--acc')}],{ymin:48,ymax:50.5,hline:50});
+  $('cp_txt').textContent=b.events.slice(0,3).map(e=>`t=${e[0]}s ${e[1]} ${e[2]}`).join(' · ')});
+ get('/comms').then(d=>{const p=d.poll;kpi('k_cm',[[(p.read_success*100).toFixed(1)+'%','reads succeed (10% loss, retries)'],[p.corrupt_frames_rejected,'corrupted frames rejected (CRC-16)'],[p.corrupt_accepted,'corrupted accepted',p.corrupt_accepted?'bad':'ok']]);
+  $('cm_txt').innerHTML='Aggregate error at 20% lost reads: <b>'+d.aggregate.find(r=>r.loss===0.2).raw_error_pct+'%</b> counting zeros vs <b class="ok">'+d.aggregate.find(r=>r.loss===0.2).estimated_error_pct+'%</b> with baseline estimation (DLMS-style HDLC framing, not full COSEM).'});
+ pf();$('case').onchange=pf;
+ const sc=async()=>{$('sc_txt').textContent='running…';const d=await get('/scale/benchmark?n='+$('nm').value);kpi('k_sc',[[(d.meters/1e6).toFixed(1)+' M','meters'],[(d.meters_per_second/1e6).toFixed(0)+' M/s','meters processed'],[d.fleet_step_ms+' ms','fleet step (1 process)'],[d.edge_shard_step_ms+' ms','per edge device'],[d.central_merge_ms+' ms','central merge'],[d.anomaly_recall*100+'%','spoofed meters caught']]);$('sc_txt').textContent='Exact aggregation: '+d.aggregation_exact+' · false positives: '+d.anomaly_false_positives+' · memory '+d.memory_mb+' MB'};
+ $('runscale').onclick=sc;sc()}
+async function demo(){
+ const g=(u)=>get(u);
+ g('/traces/ops').then(d=>{const L=d.loading;kpi('k_ops',[[d.f_now.toFixed(2)+' Hz','system frequency','ok'],[d.max_loading+' %','max line loading'],...d.names.map(n=>[d.loads[n]+' MW',n.replace(/_/g,' ')])]);
+  line('c_ops',d.t,Object.keys(L).map((k,i)=>({y:L[k].map(v=>v??0),color:[css('--acc'),css('--warn'),css('--mut'),css('--ok')][i]})),{ymin:0,ymax:140,hline:125});$('l_ops').textContent='line loading % of (derated) thermal limit — all four lines secure'});
+ g('/traces/cosim').then(d=>{const s=d.stats;kpi('k_cosim',[[s.delivered+'/'+d.steps,'steps delivered exactly once, in order',s.exactly_once_in_order?'ok':'bad'],[s.retransmissions,'retransmissions'],[s.duplicates_dropped,'duplicates dropped'],[s.corrupt_rejected,'corrupt frames rejected'],[Math.max(...d.latency_s).toFixed(2)+' s','worst latency (< 0.5 s window)'],[s.gaps.length,'desync gaps',s.gaps.length?'bad':'ok']]);
+  line('c_cosim',d.latency_s.map((_,i)=>i),[{y:d.latency_s,color:css('--acc')}],{ymin:0,ymax:0.6,hline:0.5});
+  const n3=d.ns3?'<br>Real <b>ns-3</b> link (25 ms, 30 % loss): '+d.ns3.stats.delivered+'/40 steps exactly once. Central automation trips: '+Object.entries(d.ns3.central_trips).map(([k,v])=>k+' loss → <b class="'+(v?'bad':'ok')+'">'+v+'</b>').join(' · ')+' · edge guard on any link: <b class="ok">'+d.ns3.edge_trips_any_link+'</b>':'';const c=d.comms_down;$('l_cosim').innerHTML='Control path <b>down</b> during the cascade: edge guard → <b class="ok">'+c.edge_trips+' trips, '+c.edge_lost_mw+' MW lost</b> · central-only → <b class="bad">'+c.central_trips+' trip, '+c.central_lost_mw+' MW lost</b>'});
+ const steps=(id,st)=>$(id).innerHTML=st.map(x=>`<li><b>Step ${x.step}</b> t=${x.t??'–'} s · ${x.name} — ${x.detail}</li>`).join('');
+ const lines=(id,d,names)=>line(id,d.t,names.map(([k,c])=>({y:d.loading[k].map(v=>v??0),color:css(c)})),{ymin:0,ymax:300,hline:125});
+ g('/traces/cascade').then(d=>{kpi('k_cascade',[[d.trips.length+' trip','Line B breaker','bad'],[d.lost_mw+' MW','load lost (north zone)','bad'],[Object.entries(d.areas).filter(([k,v])=>!v).length+' zone','blacked out','bad']]);
+  lines('c_cascade',d,[['L2-7','--warn'],['L1-6','--acc'],['L6-11','--mut'],['L10-15','--ok']]);steps('s_cascade',d.steps)});
+ g('/traces/guard').then(d=>{const e=d.edge,h=d.hvdc;kpi('k_guard',[[e.trips.length+' trips','with GRID-OS','ok'],[e.lost_mw+' MW','load lost','ok'],[e.shed_mw+' MW','minimum shed (critical protected)'],[e.margin_s+' s','margin before breaker'],[h.shed_mw+' MW','shed when HVDC is available','ok']]);
+  lines('c_guard',e,[['L2-7','--warn'],['L1-6','--acc']]);steps('s_guard',e.steps)});
+ g('/traces/voltage-hvdc').then(d=>{kpi('k_vh',[[d.worst_off+' pu','worst voltage, no control','bad'],[d.worst_on+' pu','worst voltage, OLTC+shunts','ok'],[d.tap_moves+' / '+d.shunt_switchings,'tap steps / shunt switchings'],[d.avr_limit_events,'AVR reactive-limit events']]);
+  line('c_vh',d.t,[{y:d.vmin_off.map(v=>v??0),color:css('--warn')},{y:d.vmin_on.map(v=>v??0),color:css('--ok')},{y:d.vmin_oel.map(v=>v??0),color:css('--acc')}],{ymin:0.6,ymax:1.0});
+  $('l_vh').innerHTML='Over-excitation limiter: voltage held at <b>'+d.v_oel_early+' pu</b> (vs '+d.v_base_early+') until it acts at t≈'+Math.min(...d.oel_active_t)+' s, then runback to <b class="bad">'+d.v_oel_after+' pu</b>'});
+ g('/traces/hvdc').then(d=>{const n=d.nadir_hz;kpi('k_hvdc',[[n.const+' Hz','weak-area nadir, constant power','bad'],[n.support+' Hz','frequency support','ok'],[n.epc+' Hz','emergency power control','ok'],[n.fault+' Hz','DC fault at the nadir','bad'],[d.p_during_fault_mw+' MW','link power during the fault']]);
+  line('c_hvdc',d.cases.dc_fault.t,[{y:d.cases.dc_fault.p_b.map(v=>v??0),color:css('--warn')}],{ymin:-130,ymax:130});
+  line('c_hvdc2',d.cases.ac_dip.t,[{y:d.cases.ac_dip.v_b.map(v=>v??1),color:css('--acc')}],{ymin:0.8,ymax:1.2,hline:1.0});
+  $('l_hvdc').innerHTML='top: link power through a DC fault (blocked in 0.2 ms, restart after 0.15 s) · bottom: DC voltage through a 0.2 s AC dip to 0.5 pu (peak '+Math.max(...d.cases.ac_dip.v_b.map(v=>v??0)).toFixed(2)+' pu, no block)'});
+ g('/traces/protection').then(d=>{const a=d.with_ufls,b=d.without_ufls;kpi('k_prot',[[a.blackout?'BLACKOUT':'survives','with UFLS first',a.blackout?'bad':'ok'],[a.gen_trips.length+' trips','generator protection','ok'],[a.shed_mw+' MW','shed by UFLS'],[b.blackout?'BLACKOUT':'survives','without UFLS',b.blackout?'bad':'ok'],[b.gen_trips.length+' trips','machines on under-frequency','bad']]);
+  line('c_prot',d.t,[{y:b.f.map(v=>v??0),color:css('--warn')},{y:a.f.map(v=>v??0),color:css('--ok')}],{ymin:44,ymax:50.5,hline:47.5});$('l_prot').textContent='dashed = 47.5 Hz machine under-frequency trip. Settings are illustrative defaults.'});
+ g('/traces/adequacy').then(d=>{const a=d.none,b=d.grid_os;kpi('k_adeq',[[d.derating.implied_multiplier,'derating multiplier implied by your file (30 % reduction)'],[d.max_line_pct+' %','max line loading in your data (limits never exceeded)','ok'],[d.insecure_at.join(',')+' s','only N-1-insecure sample (50 MW reserve)','bad'],[b.nadir_hz+' vs '+a.nadir_hz+' Hz','nadir GRID-OS vs none','ok'],[b.guard_mw+' MW','GRID-OS shed (reference 360 MW)'],[a.ufls_mw+' MW','blind UFLS shed without it','bad']]);
+  line('c_adeq',d.t,[{y:d.f_none.map(v=>v??0),color:css('--warn')},{y:d.f_gos.map(v=>v??0),color:css('--ok')}],{ymin:48.5,ymax:50.3,hline:50});
+  $('l_adeq').textContent='Risk-score calibration on your column: corr '+d.risk_model.corr+', MAE '+d.risk_model.mae+'; worst miss at t='+d.risk_model.worst_miss.t+' s (your score stays 0.40 after the shed). GRID-OS acted at '+b.first_action_s+' s, before the unit trip.';
+  const sn=d.sensitivity;$('t_adeq').innerHTML='<table><tr><th>turbine lag (s)</th><th>data ramp alone: UFLS MW</th><th>unit loss, none: UFLS MW</th><th>GRID-OS: guard MW</th></tr>'+sn.map(r=>`<tr><td>${r.turbine_lag_s}</td><td>${r.ramp_alone_ufls_mw}</td><td>${r.none_ufls_mw}</td><td>${r.grid_os_guard_mw}</td></tr>`).join('')+'</table>'});
+ g('/traces/replay').then(d=>{kpi('k_replay',[[d.same_sequence?'identical':'DIFFERENT','status sequence vs reference CSV',d.same_sequence?'ok':'bad'],[d.classifier_matches_csv?'7/7':'no','CSV rows labelled correctly',d.classifier_matches_csv?'ok':'bad']]);
+  const row=(r)=>`<tr><td>${r.t}</td><td>${r.loads.join(' / ')}</td><td>${r.f}</td><td>${r.status}</td></tr>`;
+  $('t_replay').innerHTML='<table><tr><th>t (s)</th><th>area loads MW</th><th>Hz</th><th>reference</th></tr>'+d.reference.map(row).join('')+'</table><br><table><tr><th>t (s)</th><th>simulated loads MW</th><th>Hz</th><th>simulated status</th></tr>'+d.simulated.map(row).join('')+'</table>'});
+ const acts=(await g('/demo/script')),A=acts.acts;let cur=-1;
+ const setAct=i=>{cur=i;document.querySelectorAll('.card').forEach(c=>c.classList.remove('active'));const a=A[i],el=$(a.panel);el.classList.add('active');el.scrollIntoView({behavior:'smooth',block:'center'});$('narr').textContent=a.title+' — '+a.narration;[...$('actbtns').children].forEach((b,j)=>b.classList.toggle('on',j===i))};
+ $('actbtns').innerHTML=A.map((a,i)=>`<button data-i="${i}">${a.id}</button>`).join(' ');$('actbtns').onclick=e=>{if(e.target.dataset.i!==undefined)setAct(+e.target.dataset.i)};
+ let timer=null;$('play').onclick=()=>{clearInterval(timer);if(acts.video){const v=$('vid');v.style.display='block';v.src='/demo/video';v.play();v.ontimeupdate=()=>{const k=120/(v.duration||120),i=A.findIndex(a=>v.currentTime*k>=a.start&&v.currentTime*k<a.end);if(i>=0&&i!==cur)setAct(i)}}else{let i=0;setAct(0);timer=setInterval(()=>{i++;if(i>=A.length)return clearInterval(timer);setAct(i)},4000)}};
+ setAct(0)}
+init();demo();addEventListener('resize',()=>{});
+</script><script>
+(function(){const $=id=>document.getElementById(id);let tok=null,role=null,ws=null,series={};
+const colors=['#38bdf8','#fbbf24','#34d399','#f87171','#a78bfa','#fb923c'];
+function msg(t){$('v2msg').textContent=t}
+function log(t){const e=$('v2log');e.textContent=t+'\n'+e.textContent}
+async function api(path,opt={}){opt.headers=Object.assign({'Content-Type':'application/json'},opt.headers||{},tok?{Authorization:'Bearer '+tok}:{});const r=await fetch(path,opt);let b=null;try{b=await r.json()}catch(e){}return {ok:r.ok,status:r.status,body:b}}
+$('v2in').onclick=async()=>{const r=await api('/api/v2/login',{method:'POST',body:JSON.stringify({username:$('v2u').value,password:$('v2p').value})});
+ if(!r.ok){msg(r.status==429?'locked out for a minute':'sign-in failed');return}
+ tok=r.body.token;role=r.body.role;$('v2p').value='';$('v2who').textContent=$('v2u').value+' · '+role;$('v2login').style.display='none';$('v2main').style.display='block';
+ const t=await api('/api/v2/scenario/template');$('v2spec').value=JSON.stringify(t.body,null,1);
+ if(role==='viewer'){$('v2spec').readOnly=true;$('v2check').style.display='none';$('v2inj').style.display='none'}};
+$('v2out').onclick=()=>{if(ws)ws.close();tok=null;role=null;$('v2main').style.display='none';$('v2login').style.display='block';$('v2who').textContent='not signed in'};
+$('v2check').onclick=async()=>{let spec;try{spec=JSON.parse($('v2spec').value)}catch(e){log('JSON error: '+e.message);return}
+ const r=await api('/api/v2/scenario/validate',{method:'POST',body:JSON.stringify(spec)});log(r.ok?'valid: '+r.body.areas+' areas, '+r.body.events+' events, '+r.body.duration_s+' s':'invalid: '+JSON.stringify(r.body.detail).slice(0,400))};
+function draw(){const c=$('c_v2'),g=c.getContext('2d');c.width=c.clientWidth||600;c.height=180;g.clearRect(0,0,c.width,c.height);const names=Object.keys(series);if(!names.length)return;
+ let lo=1e9,hi=-1e9,tm=0;names.forEach(n=>series[n].forEach(p=>{lo=Math.min(lo,p[1]);hi=Math.max(hi,p[1]);tm=Math.max(tm,p[0])}));lo=Math.min(lo,49.5);hi=Math.max(hi,50.1);
+ names.forEach((n,i)=>{g.strokeStyle=colors[i%6];g.beginPath();series[n].forEach((p,k)=>{const x=p[0]/Math.max(tm,1)*(c.width-10)+5,y=c.height-8-(p[1]-lo)/(hi-lo)*(c.height-16);k?g.lineTo(x,y):g.moveTo(x,y)});g.stroke()});
+ $('l_v2').innerHTML=names.map((n,i)=>'<i style="background:'+colors[i%6]+'"></i>'+n).join('')+' · frequency (Hz), '+lo.toFixed(2)+'–'+hi.toFixed(2)}
+$('v2go').onclick=()=>{if(ws)ws.close();series={};let spec=null;if(role!=='viewer'){try{spec=JSON.parse($('v2spec').value)}catch(e){log('JSON error');return}}
+ ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/ws/v2/stream');
+ ws.onopen=()=>ws.send(JSON.stringify({type:'auth',token:tok}));
+ ws.onmessage=ev=>{const m=JSON.parse(ev.data);
+  if(m.type==='auth_ok')ws.send(JSON.stringify(Object.assign({type:'start',speed:10},spec?{scenario:spec}:{})));
+  else if(m.type==='frame'){for(const[n,f]of Object.entries(m.f_hz)){(series[n]=series[n]||[]).push([m.t,f])}draw();$('k_v2').innerHTML='<div class="kpi"><b>'+m.t.toFixed(1)+' s</b><span>sim time</span></div>'+Object.entries(m.f_hz).map(([n,f])=>'<div class="kpi"><b>'+f.toFixed(3)+'</b><span>'+n+' Hz</span></div>').join('')}
+  else if(m.type==='done'||m.type==='stopped'){log('done: nadir '+JSON.stringify(m.nadir_hz)+' shed '+JSON.stringify(m.shed_mw))}
+  else if(m.type==='injected')log('t='+m.t+' s: '+m.detail);else if(m.type==='error')log('error: '+m.code+' '+(m.detail||''))};};
+$('v2stop').onclick=()=>{if(ws&&ws.readyState===1)ws.send(JSON.stringify({type:'stop'}))};
+$('v2inj').onchange=e=>{if(e.target.value&&ws&&ws.readyState===1)ws.send(JSON.stringify({type:'inject',event:JSON.parse(e.target.value)}));e.target.value=''};
+})();
+</script>
+</body></html>

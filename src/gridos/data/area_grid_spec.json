@@ -1,0 +1,29 @@
+{
+  "system_base_mva": 100.0,
+  "exchange_step_seconds": 0.5,
+  "derating_factor_assumption": 0.30,
+  "aggregate_areas": [
+    {
+      "area_id": 1, 
+      "name": "North_Industrial_Zone", 
+      "total_generation_capacity_mw": 800.0,
+      "derated_max_capacity_mw": 560.0
+    },
+    {
+      "area_id": 2, 
+      "name": "Central_Commercial_Hub", 
+      "total_generation_capacity_mw": 1200.0,
+      "derated_max_capacity_mw": 840.0
+    },
+    {
+      "area_id": 3, 
+      "name": "South_Residential_Grid", 
+      "total_generation_capacity_mw": 600.0,
+      "derated_max_capacity_mw": 420.0
+    }
+  ],
+  "transmission_lines": [
+    {"line_id": "L1-2", "from_area": 1, "to_area": 2, "normal_limit_mw": 400, "derated_trip_limit_mw": 280},
+    {"line_id": "L2-3", "from_area": 2, "to_area": 3, "normal_limit_mw": 300, "derated_trip_limit_mw": 210}
+  ]
+}

@@ -1,0 +1,27 @@
+{
+  "as_of": "2026-11-26",
+  "purpose": "Reference prices for the hydrogen value input of l3_packets.curtailment_opt (h2_value_per_kg). These are CONTRACT prices from Indian SIGHT auctions, not spot prices and not a site-gate value.",
+  "ammonia_mode_2A_tranche_I": {
+    "unit": "INR per kg of green ammonia",
+    "first_auction": {"price": 55.75, "winner": "ACME Cleantech", "volume_tpa": 75000, "offtaker": "Paradeep Phosphates", "date": "2025-08-06", "usd_per_tonne": 641},
+    "later_record_low": {"price": 51.8, "winner": "NTPC Renewable Energy", "volume_tpa": 70000, "usd_per_tonne": 591},
+    "range_all_13_projects": {"low": 49.75, "high": 64.74, "volume_tpa": 724000},
+    "contract_tenor_years": 10,
+    "grey_ammonia_benchmark_usd_per_tonne": {"value": 515, "as_of": "2025-03"},
+    "h2_per_tonne_nh3_kg": 178
+  },
+  "refinery_mode_2B": {
+    "unit": "INR per kg of green hydrogen",
+    "lowest_discovered": 279,
+    "bpcl_hpcl_discovered": 387,
+    "note": "reported as well above grey hydrogen; refinery offtake ramps in the early 2030s"
+  },
+  "how_to_use": "h2_value_per_kg = contract_price * netback_frac, where netback_frac (0-1) removes what the buyer's price includes beyond the electrolyser site gate (compression, transport, incentives, contract risk). It is the project's own number; the loader refuses to default it.",
+  "sources": [
+    {"title": "PIB: SECI first green ammonia auction, INR 55.75/kg", "url": "https://www.pib.gov.in/PressReleasePage.aspx?PRID=2153006", "date": "2025-08-06"},
+    {"title": "pv magazine: SECI INR 51.8/kg (NTPC Renewable Energy)", "url": "https://www.pv-magazine.com/2025/08/05/seci-sets-new-record-with-0-59-kg-green-ammonia-auction-price/"},
+    {"title": "Business Standard: SECI ammonia INR 49.75-64.74/kg for ~724,000 t/yr; lowest refinery price INR 279/kg", "url": "https://www.business-standard.com/industry/news/green-hydrogen-push-faces-reality-check-as-projects-struggle-to-take-off-126110301819_1.html"},
+    {"title": "BusinessToday: BPCL/HPCL refinery price INR 387/kg", "url": "https://www.businesstoday.in/opinion/columns/story/indias-green-hydrogen-ambitions-face-a-reality-check-536276-2026-06-11"},
+    {"title": "Down To Earth: ~178 kg H2 per tonne of ammonia", "url": "https://www.downtoearth.org.in/energy/price-breakthrough-for-green-ammonia-under-green-hydrogen-mission-more-needed-for-sector-wide-adoption-in-fertiliser-industry"}
+  ]
+}

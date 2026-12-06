@@ -1,0 +1,1 @@
+{"aggregation_exact":true,"anomaly_false_positives":0,"anomaly_recall":1.0,"anomaly_scan_ms":2.6,"central_merge_ms":0.0012,"edge_shard_step_ms":0.032,"fleet_step_ms":2.05,"flex_response_mw_at_49_6hz":14.7,"memory_mb":5.0,"meters":200000,"meters_per_second":97617562,"meters_per_shard":200,"shards":1000}

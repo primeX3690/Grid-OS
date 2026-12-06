@@ -1,0 +1,110 @@
+{
+ "edge_agent+area step (dt 50 ms)": {
+  "n": 400,
+  "p50_ms": 0.011996,
+  "p95_ms": 0.015936,
+  "max_ms": 0.0517,
+  "mean_ms": 0.012670077500000002,
+  "budget_ms": 50.0,
+  "p95_over_budget": 0.00031872
+ },
+ "edge_agent+area, one 0.5 s cycle (10 steps)": {
+  "n": 60,
+  "p50_ms": 0.122352,
+  "p95_ms": 0.352613,
+  "max_ms": 1.163948,
+  "mean_ms": 0.1725519,
+  "budget_ms": 500.0,
+  "p95_over_budget": 0.000705226
+ },
+ "safe-mode supervisor step": {
+  "n": 2000,
+  "p50_ms": 0.009171,
+  "p95_ms": 0.014351,
+  "max_ms": 0.174378,
+  "mean_ms": 0.010930472,
+  "budget_ms": 50.0,
+  "p95_over_budget": 0.00028701999999999997
+ },
+ "AC power flow ieee30": {
+  "n": 15,
+  "p50_ms": 0.802063,
+  "p95_ms": 2.319416,
+  "max_ms": 2.319416,
+  "mean_ms": 0.9105810000000001,
+  "budget_ms": 500.0,
+  "p95_over_budget": 0.004638832
+ },
+ "AC power flow ieee118": {
+  "n": 15,
+  "p50_ms": 8.517554,
+  "p95_ms": 19.187082,
+  "max_ms": 19.187082,
+  "mean_ms": 9.515655,
+  "budget_ms": 500.0,
+  "p95_over_budget": 0.038374164
+ },
+ "AC power flow New England 39-bus": {
+  "n": 25,
+  "p50_ms": 1.220309,
+  "p95_ms": 1.476837,
+  "max_ms": 1.478774,
+  "mean_ms": 1.22259292,
+  "budget_ms": 500.0,
+  "p95_over_budget": 0.002953674
+ },
+ "state estimation + bad-data test (39-bus)": {
+  "n": 40,
+  "p50_ms": 1.681364,
+  "p95_ms": 1.996035,
+  "max_ms": 1.996711,
+  "mean_ms": 1.6356265,
+  "budget_ms": 500.0,
+  "p95_over_budget": 0.00399207
+ },
+ "ingest gateway push (1 reading)": {
+  "n": 3000,
+  "p50_ms": 0.001251,
+  "p95_ms": 0.002694,
+  "max_ms": 0.038581,
+  "mean_ms": 0.0015565506666666666,
+  "budget_ms": 50.0,
+  "p95_over_budget": 5.3880000000000006e-05
+ },
+ "zero-trust command sign + verify": {
+  "n": 300,
+  "p50_ms": 0.294862,
+  "p95_ms": 0.361954,
+  "max_ms": 0.70721,
+  "mean_ms": 0.3017206433333333,
+  "budget_ms": 50.0,
+  "p95_over_budget": 0.00723908
+ },
+ "mesh: 1 signed tx published + gossip tick (14 nodes)": {
+  "n": 60,
+  "p50_ms": 1.295372,
+  "p95_ms": 2.00662,
+  "max_ms": 2.188371,
+  "mean_ms": 1.2500547,
+  "budget_ms": 500.0,
+  "p95_over_budget": 0.0040132399999999995
+ },
+ "multi-area twin step (5 areas, cross-border)": {
+  "n": 400,
+  "p50_ms": 0.01658,
+  "p95_ms": 0.024575,
+  "max_ms": 0.268924,
+  "mean_ms": 0.0188084975,
+  "budget_ms": 500.0,
+  "p95_over_budget": 4.915e-05
+ },
+ "co-simulation exchange, per 0.5 s step (30 % loss + dup + reorder)": {
+  "n": 60,
+  "p50_ms": 4.277103766666339,
+  "p95_ms": 4.277103766666339,
+  "max_ms": 4.277103766666339,
+  "mean_ms": 4.277103766666339,
+  "budget_ms": 500.0,
+  "p95_over_budget": 0.008554207533332678
+ }
+}

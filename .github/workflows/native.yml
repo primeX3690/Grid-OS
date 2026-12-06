@@ -1,0 +1,61 @@
+name: native
+on:
+  push:
+    paths: ["native/**", "ui/**", "tools/native_conformance.py", "tools/ui_fixtures.py", "src/gridos/l1_twin/**", "src/gridos/l2_mesh/**", "src/gridos/l4_ai/**", "src/gridos/api/**", ".github/workflows/native.yml"]
+  pull_request:
+jobs:
+  conformance-vectors:
+    # the vectors the native suites replay must equal what the Python reference produces today
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -e ".[api,dev]" httpx
+      - run: python tools/native_conformance.py --check
+      - run: python tools/ui_fixtures.py --check
+  rust:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with: { components: "clippy, rustfmt" }
+      - run: cd native && cargo fmt --all -- --check
+      - run: cd native && cargo test --release --locked
+      - run: cd native && cargo clippy --release --all-targets --locked -- -D warnings
+      - run: cd native && cargo run --release -q -p gridos-mesh --example bench 200000
+  go:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version: "1.22" }
+      - run: cd native/meter-gateway && test -z "$(gofmt -l .)" && go vet ./... && go test -race -count=1 ./...
+      - run: cd native/meter-gateway && go test -run xxx -bench Process -benchtime 1s
+  ui:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "20" }
+      - run: cd ui && npm ci --no-audit --no-fund && npm run typecheck && npm test && npm run build
+      - run: cd ui && npm audit --omit=dev --audit-level=high
+  ui-browser:
+    # the React dashboard in a real browser (headless Firefox is preinstalled on ubuntu-latest): every panel loads, no error line, every chart has drawn pixels, desktop and phone width
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - uses: actions/setup-node@v4
+        with: { node-version: "20" }
+      - run: pip install -e ".[api]" selenium pillow
+      - run: cd ui && npm ci --no-audit --no-fund && npm run build
+      - run: |
+          GRIDOS_ADMIN_PASSWORD=ci-admin-pass-1 python -m uvicorn gridos.api.app:app --port 8099 --log-level warning &
+          sleep 8
+          python ui/e2e/browser_check.py http://127.0.0.1:8099/ui/ --out ui/e2e/out
+          python ui/e2e/browser_check.py http://127.0.0.1:8099/ui/ --out ui/e2e/out_phone --width 420 --height 900
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: dashboard-screenshots, path: "ui/e2e/out*" }

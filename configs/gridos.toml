@@ -1,0 +1,49 @@
+# GRID-OS production configuration — bare-metal deployment. Validate with:  gridos config-check configs/gridos.toml
+# Override any value from the environment:  GRIDOS__HIL__HOST=10.0.0.20  GRIDOS__PARALLEL__WORKERS=16
+[system]
+freq_hz = 50                  # 50 (India, Nepal, Europe, GCC) or 60 (US); trips follow: 50.5/49.2 Hz or 60.5/59.2 Hz
+base_mva = 100.0
+case = "newengland39"
+
+[hil]
+enabled = true
+module = "OP5330"             # OP5330 | OP5340 | GTAO — analog out locked to +-10 V, 16-bit over the 20 V span
+v_range = 10.0
+bits = 16
+backend = "udp"               # the UDP gateway model on the target reads the GOAO frames (see hil_driver.frame_format())
+host = "10.0.0.20"            # address of the real-time target
+port = 50501
+step_s = 1e-3                # Python-side update period. Do NOT set 50 us here: CPython cannot hold it (measured 30+ % overruns on a shared core). Waveform synthesis at 20-50 us
+                             # belongs in the real-time model on the target, fed with phasor/frame updates from this loop; 1 ms = 20 samples per 50 Hz cycle if you do synthesise here.
+cpu = 3                       # an isolated core (kernel arg isolcpus=3 nohz_full=3 rcu_nocbs=3)
+fifo_priority = 80            # needs CAP_SYS_NICE / root; skipped with a warning flag when not permitted
+fail_policy = "hold"          # hold last value or "zero" when the backend fails / the watchdog trips
+max_consecutive_errors = 3
+watchdog_s = 0.5
+kv_ll = 500.0
+i_full_scale_ka = 25.0
+
+[parallel]
+workers = 0                   # 0 = all cores (GRIDOS_WORKERS overrides)
+backend = "process"
+chunk = 0
+
+[ledger]
+path = "/var/lib/gridos/ledger.json"
+grid_ef_kg_per_kwh_in = 0.71  # all-India average; replace with the official figure when available (data_ingest.load_emission_factors)
+renewable_ef_kg_per_kwh = 0.0
+conservative_factor = 1.0
+
+[ledger.registry_header_map]  # {our column} = "registry column" — fill in from the registry's export format
+serial_from = "Serial Number From"
+serial_to = "Serial Number To"
+quantity_tco2e = "Quantity (tCO2e)"
+activity_id = "Project ID"
+host_country = "Host Country"
+vintage = "Vintage"
+
+[api]
+host = "0.0.0.0"
+port = 8080
+auth = "strict"               # every endpoint behind a token; secrets come from the environment, never from this file
+token_ttl_s = 3600

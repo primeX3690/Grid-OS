@@ -1,0 +1,13 @@
+[package]
+name = "gridos-edge"
+description = "GRID-OS L1/L4 edge hot path: GOAO receiver, anomaly trigger, distance-relay zones, black-start model checker (no_std-friendly core, zero runtime dependencies)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+
+[dev-dependencies]
+serde = { version = "=1.0.197", features = ["derive"] }
+serde_json = { version = "=1.0.114", features = ["float_roundtrip"] }

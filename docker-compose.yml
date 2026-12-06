@@ -1,0 +1,28 @@
+# Cloud / test deployment (no real-time hardware): API + carbon ledger. The HIL loop is a bare-metal systemd service (ci/systemd), not a container.
+services:
+  gridos:
+    build: .
+    image: gridos:0.8.0
+    ports: ["127.0.0.1:8080:8080"]
+    environment:
+      GRIDOS_AUTH: strict
+      GRIDOS_LEDGER: /data/ledger.json
+      GRIDOS_USERS: /data/users.json
+      GRIDOS_SECRET_FILE: /run/secrets/gridos_secret
+      GRIDOS_ADMIN_PASSWORD_FILE: /run/secrets/gridos_admin_password
+    volumes: ["gridos-data:/data", "./configs:/etc/gridos:ro"]
+    secrets: [gridos_secret, gridos_admin_password]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8080/health', timeout=3).status == 200 else 1)"]
+      interval: 15s
+      timeout: 4s
+      retries: 4
+    restart: unless-stopped
+    read_only: true
+    tmpfs: ["/tmp"]
+    security_opt: ["no-new-privileges:true"]
+volumes:
+  gridos-data: {}
+secrets:
+  gridos_secret: { file: ./secrets/gridos_secret.txt }
+  gridos_admin_password: { file: ./secrets/gridos_admin_password.txt }

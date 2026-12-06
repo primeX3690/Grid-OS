@@ -1,0 +1,35 @@
+name: release
+on:
+  push: { tags: ["v*"] }
+permissions:
+  contents: write        # attach release assets
+  id-token: write        # Sigstore keyless signing + provenance
+  attestations: write
+jobs:
+  build-sign:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -e ".[api,supply]" build
+      - run: python -m pytest -q
+      - run: pip install pip-audit && python tools/audit.py --python        # no release with a known-vulnerable dependency
+      - name: "build, SBOM, manifest (reproducible, SOURCE_DATE_EPOCH = commit time)"
+        run: python tools/release.py build --out dist
+      - name: SLSA build-provenance attestation
+        uses: actions/attest-build-provenance@v1
+        with: { subject-path: "dist/gridos-*" }
+      - name: Sigstore keyless signatures (cosign)
+        uses: sigstore/cosign-installer@v3
+      - run: |
+          for f in dist/gridos-* dist/release-manifest.json; do
+            cosign sign-blob --yes --bundle "$f.sigstore.json" "$f"
+          done
+      - uses: softprops/action-gh-release@v2
+        with: { files: "dist/*" }
+# Verify a downloaded release:
+#   cosign verify-blob --bundle gridos-X.whl.sigstore.json --certificate-identity-regexp 'https://github.com/<org>/<repo>/.*' \
+#     --certificate-oidc-issuer https://token.actions.githubusercontent.com gridos-X.whl
+#   gh attestation verify gridos-X.whl --repo <org>/<repo>
+# Air-gapped delivery: tools/release.py sign/verify with the offline Ed25519 key (docs/SUPPLY_CHAIN.md).

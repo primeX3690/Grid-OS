@@ -1,0 +1,23 @@
+[Unit]
+Description=GRID-OS API (dashboard, v2 auth, carbon ledger)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=gridos
+Group=gridos
+EnvironmentFile=/etc/gridos/gridos.env
+Environment=GRIDOS_LEDGER=/var/lib/gridos/ledger.json
+Environment=GRIDOS_USERS=/var/lib/gridos/users.json
+Environment=GRIDOS_AUTH=strict
+ExecStart=/opt/gridos/venv/bin/gridos serve --port 8080
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/gridos /var/log/gridos
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

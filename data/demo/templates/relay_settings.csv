@@ -1,0 +1,2 @@
+from_bus,to_bus,end,z1_pct,z1_t_s,z2_pct,z2_t_s,z3_pct,z3_t_s,characteristic,k0_mag,k0_angle_deg,pott,source
+1,2,f,80,0.0,120,0.3,150,0.9,mho,0.65,-5,false,EXAMPLE-SYNTHETIC

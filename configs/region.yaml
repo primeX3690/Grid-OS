@@ -1,0 +1,9 @@
+# GRID-OS region switch. Change REGION and restart (or: set GRIDOS_REGION=EU in the environment, or `gridos region --set EU`).
+# Choices: USA | EU | INDIA | GCC | NEPAL | KSA
+REGION: INDIA
+
+# Optional per-feature overrides (true / false). Anything not listed keeps the region preset.
+# `gridos region --list-features` shows every feature and what it does.
+features:
+  # dlr: false
+  # curtailment_optimizer: true

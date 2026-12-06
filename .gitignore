@@ -1,0 +1,13 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+*.egg-info/
+outputs/*.mp4
+tools/node_modules/
+.hypothesis/
+dist/
+out/
+.venv/
+native/target/
+ui/node_modules/
+native/meter-gateway/meter-gateway

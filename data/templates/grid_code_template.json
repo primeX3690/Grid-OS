@@ -1,0 +1,11 @@
+{
+  "code_id": "XX-GRIDCODE",
+  "region": "Country / operator",
+  "f_nom": 50.0,
+  "normal_band_hz": [49.9, 50.05],
+  "max_dev_hz": 0.5,
+  "rocof_limit_hz_s": 1.0,
+  "ufls_first_stage_hz": 49.2,
+  "reference": "Document title, clause, version, date",
+  "verified": false
+}

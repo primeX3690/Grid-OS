@@ -1,0 +1,12 @@
+name,mw,priority
+SYN-crude_unit_drives,57.83,0
+SYN-FCC_compressors,46.85,0
+SYN-utilities_cooling,32.1,1
+SYN-hydrotreater,28.92,1
+SYN-hydrogen_plant,19.95,1
+SYN-tank_farm_pumps,18.13,2
+SYN-flare_gas_recovery,9.05,2
+SYN-wastewater,9.99,2
+SYN-offsites,14.99,3
+SYN-marine_terminal,11.02,3
+SYN-admin_workshops,9.94,4

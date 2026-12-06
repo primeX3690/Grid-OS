@@ -1,0 +1,19 @@
+[workspace]
+resolver = "2"
+members = ["gridos-edge", "gridos-mesh"]
+
+[workspace.package]
+version = "0.8.0"
+edition = "2021"
+license = "Apache-2.0"
+rust-version = "1.75"
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+panic = "abort"          # a protection relay must not unwind: abort and let the watchdog/systemd restart into the safe state
+debug = 1                # symbols for perf/flamegraph on the target
+
+[profile.test]
+opt-level = 2

@@ -1,0 +1,42 @@
+name: ci
+on:
+  push:
+  pull_request:
+  schedule: [{ cron: "23 3 * * 1" }]       # weekly: new advisories appear without a code change
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - uses: actions/setup-node@v4
+        with: { node-version: "20" }
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq mosquitto     # real broker for the MQTT-over-TLS tests (they skip without it)
+      - run: pip install -e ".[api,dev,field,iec61850,supply]"
+      - run: pytest -q
+      - name: configuration, data templates and ledger exports are valid
+        run: |
+          for f in configs/*.toml; do gridos config-check $f > /dev/null; done
+          gridos data-templates /tmp/tpl && for k in units:unit_table.csv ratings:line_ratings.csv relays:relay_settings.csv telemetry:telemetry.csv emission-factors:emission_factors.csv disturbance:disturbance.csv authorisation:authorisation.json; do gridos data-check ${k%%:*} /tmp/tpl/${k##*:} > /dev/null; done
+      - name: "dashboard end-to-end (jsdom, legacy panels + v2 login/WebSocket)"
+        run: |
+          (cd tools && npm ci --no-audit --no-fund)
+          GRIDOS_ADMIN_PASSWORD=ci-admin-pass-1 GRIDOS_SECRET=ci python -m uvicorn gridos.api.app:app --port 8098 --log-level warning &
+          sleep 5
+          node tools/dashboard_smoke.mjs http://127.0.0.1:8098
+          node tools/dashboard_v2_smoke.mjs http://127.0.0.1:8098 admin ci-admin-pass-1
+  supply-audit:
+    # known-vulnerability gate on the exact dependency set the tests ran with (PyPI advisory database) and on the dashboard test tooling
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - uses: actions/setup-node@v4
+        with: { node-version: "20" }
+      - run: pip install -e ".[api,dev,supply]"
+      - name: pip-audit (installed environment, fails on any known vulnerability)
+        run: python tools/audit.py --python
+      - name: npm audit (dashboard smoke-test tooling)
+        run: python tools/audit.py --npm

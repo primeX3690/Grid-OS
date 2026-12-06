@@ -1,0 +1,16 @@
+{
+  "as_of": "2026-11-26",
+  "regulation": "CERC (Deviation Settlement Mechanism and Related Matters) Regulations, 2024",
+  "notified": "2024-08-05",
+  "amendments_read": [
+    {"name": "First Amendment", "in_force": "2024-12-23", "changes": "definitions (available capacity limited to connectivity; contract/reference rate for open-access sale) and clause 8(8) infirm power"},
+    {"name": "Second Amendment", "in_force": "2025-07-01", "changes": "clause 8(8) infirm power only (thermal trial-run power at normal rate, ceiling INR 2.86/kWh)"}
+  ],
+  "not_covered_by_gridos_module": ["RoR generating stations 8(2)", "MSW 8(3)", "standalone ESS 8(5) and WS+ESS 8(6)", "infirm power 8(8)", "forced outage 8(12)", "HP-DAM 8(13)"],
+  "open_item": "From 2026-04-01 the WS-seller deviation base needs 'X', fixed by separate CERC order after public consultation (a 2025 proposal in 9/SM/2025 was open for comments); the module requires X as an input and refuses to guess it.",
+  "sources": [
+    {"title": "CERC DSM Regulations 2024 (notified text)", "url": "https://cercind.gov.in/regulations/192-Noti.pdf"},
+    {"title": "First Amendment 2024 (Gazette 17 Dec 2024)", "url": "https://cercind.gov.in/regulations/194-GAZ.pdf"},
+    {"title": "Second Amendment 2025 (Gazette 25 Jun 2025)", "url": "https://www.cercind.gov.in/regulations/199-GAZ.pdf"}
+  ]
+}

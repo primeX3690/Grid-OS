@@ -1,0 +1,23 @@
+date,name,region,confidence,source
+2026-11-08,Diwali / Lakshmi Puja,IN;NP,sourced,"Calendarific India 2026; HinduTone (Drik Panchang dates); Nepal's Tihar coincides"
+2026-11-09,Govardhan Puja,IN,sourced,Calendarific India 2026
+2026-11-11,Bhai Dooj,IN;NP,sourced,Calendarific India 2026
+2026-11-15,Chhath Puja (main day),IN;NP,approximate,"school holiday notice 14-17 Nov 2026 (dpspatnaeast.com); exact day varies by panchang"
+2026-12-02,UAE National Day,AE,fixed,national holiday fixed on 2 Dec
+2026-12-16,Victory Day,BD,fixed,national holiday fixed on 16 Dec
+2026-12-25,Christmas Day,IN;BD;NP;AE,fixed,Gregorian fixed date
+2027-01-15,Makar Sankranti,IN;NP,sourced,Calendarific India 2027
+2027-01-26,Republic Day,IN,fixed,national holiday fixed on 26 Jan
+2027-02-21,International Mother Language Day,BD,fixed,fixed on 21 Feb
+2027-03-06,Maha Shivaratri,IN;NP,sourced,"shiphub.co India 2027; school holiday list 2026-27"
+2027-03-09,Eid ul-Fitr,IN;BD;AE;SA,tentative,"calendar-yearly.com and school list say 9 Mar 2027; shiphub/calendarific say 10 Mar - moon sighting decides"
+2027-03-22,Holi,IN;NP,sourced,"shiphub.co India 2027; school holiday list 2026-27"
+2027-03-26,Independence Day,BD,fixed,fixed on 26 Mar
+2027-04-14,Pohela Boishakh,BD,fixed,fixed on 14 Apr
+2027-05-17,Eid al-Adha,IN;BD;AE;SA,tentative,"shiphub.co India 2027 (tentative); moon sighting decides"
+2027-06-16,Muharram / Ashura,IN;BD,tentative,"shiphub.co India 2027 (tentative)"
+2027-08-15,Independence Day,IN,fixed,fixed on 15 Aug
+2027-09-23,Saudi National Day,SA,fixed,fixed on 23 Sep
+2027-10-02,Gandhi Jayanti,IN,fixed,fixed on 2 Oct
+2027-10-29,Diwali / Lakshmi Puja,IN;NP,sourced,"shiphub.co India 2027 (Diwali 29 Oct 2027)"
+2027-12-25,Christmas Day,IN;BD;NP;AE,fixed,Gregorian fixed date

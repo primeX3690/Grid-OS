@@ -1,0 +1,27 @@
+{
+  "environment": {
+    "python": "3.14.6",
+    "platform": "Windows-11-10.0.26300-SP0"
+  },
+  "rust_toolchain_available": false,
+  "native_extension_available": false,
+  "method": "median perf_counter wall time; ns per call; speedup is Python latency / native latency",
+  "kernels": {
+    "swinging_door": {
+      "python_ns_per_call": 1174235.000507906,
+      "native_ns_per_call": null,
+      "speedup": null
+    },
+    "idmt_trip_time": {
+      "python_ns_per_call": 228.1349996337667,
+      "native_ns_per_call": null,
+      "speedup": null
+    },
+    "sparse_csr_solve": {
+      "python_ns_per_call": 354112.00020462275,
+      "native_ns_per_call": null,
+      "speedup": null
+    }
+  },
+  "note": "Native extension unavailable; Python/SciPy fallback timings are recorded and no speedup is claimed."
+}

@@ -1,0 +1,7 @@
+pair,rate,as_of,basis,source,note
+USD/NPR,150.56,2026-11-07,market,"ekantipur.com daily exchange-rate item (Kantipur), 'US Dollar at Rs 150.56'",rupees per 1 USD
+INR/NPR,1.6,fixed,peg,"Nepal Rastra Bank fixed rate (the same page quotes 100 INR = Rs 160.15 on 2026-11-07, i.e. 1.6015 incl. margin)",NPR per 1 INR; the peg value 1.6 is used
+USD/INR,94.30,2026-11-06,market,"moneyexchangerate.org (650 INR = 6.89 USD => 0.0106 USD/INR)",cross-check: 150.56 / 1.6 = 94.10 implied by the Nepali quote; spread between the two 0.2 %
+USD/BDT,124.46,2026-11-05,market,"moneyexchangerate.org USD/BDT page",another page gave 124.00 on 2026-11-02 (exchangerate.guru); Bangladesh Bank runs a crawling-peg-with-band / market-based regime
+USD/AED,3.6725,fixed,peg,"UAE central bank peg (long-standing)",AED per 1 USD
+USD/SAR,3.75,fixed,peg,"SAMA peg (long-standing)",SAR per 1 USD

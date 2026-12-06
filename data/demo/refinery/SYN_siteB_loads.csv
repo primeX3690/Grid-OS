@@ -1,0 +1,7 @@
+name,mw,priority
+SYN-process_drives,39.45,0
+SYN-compressors,30.85,0
+SYN-cooling_water,14.09,1
+SYN-tank_pumps,8.98,2
+SYN-offsites,7.99,3
+SYN-admin,6.04,4

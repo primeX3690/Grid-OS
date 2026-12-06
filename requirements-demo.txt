@@ -1,0 +1,12 @@
+# Packages for the offline Windows demo. Core (required) first, optional below.
+numpy>=1.26
+scipy>=1.11
+networkx>=3.2
+scikit-learn>=1.4
+cryptography>=42
+# optional: nicer config parsing (the demo works without it)
+pyyaml>=6
+# optional: browser dashboard (python -m gridos.demo --serve). The REST/SSE service in gridos.api.stdlib_server needs none of these.
+fastapi>=0.110
+uvicorn>=0.29
+pydantic>=2.6

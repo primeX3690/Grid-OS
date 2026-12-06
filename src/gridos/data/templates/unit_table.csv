@@ -1,0 +1,2 @@
+name,bus,pmax_mw,pmin_mw,kind,ramp_pct_min,h_s,d_pu,td0p_s,tau_g_s,tau_t_s,source
+EX1,1,500,200,coal,1.0,5.0,0.03,7.0,0.2,0.5,EXAMPLE-SYNTHETIC

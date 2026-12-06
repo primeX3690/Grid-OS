@@ -1,0 +1,22 @@
+name: fuzz
+on:
+  schedule: [{ cron: "17 2 * * *" }]
+  workflow_dispatch:
+jobs:
+  atheris:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [hdlc, cosim, goose, dlms_parse, dlms_server, sep2, batch, pki, x509, ledger, snapshot, scenario]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -e ".[api,fuzz]"
+      - uses: actions/cache@v4
+        with: { path: corpus, key: "corpus-${{ matrix.target }}-${{ github.run_id }}", restore-keys: "corpus-${{ matrix.target }}-" }
+      - run: python tools/fuzz/atheris_harness.py ${{ matrix.target }} -max_total_time=300 -verbosity=0 corpus/${{ matrix.target }}
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with: { name: "crash-${{ matrix.target }}", path: "crash-*" }

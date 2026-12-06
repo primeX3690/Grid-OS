@@ -1,0 +1,479 @@
+[
+ {
+  "id": "in.peak_record",
+  "value": 260.45,
+  "unit": "GW",
+  "source": "Power Ministry via Business Standard",
+  "url": "https://www.business-standard.com/industry/news/india-s-peak-power-demand-hits-record-260-45-gw-as-temperatures-rise-126051901714_1.html",
+  "kind": "published",
+  "note": "all-time peak, 19 May 2026, 15:40, met without shortfall (previous 257.37 GW on 18 May, 256.1 GW on 25 Apr 2026)",
+  "retrieved": "2026-11-06"
+ },
+ {
+  "id": "in.peak_nonsolar",
+  "value": 247.21,
+  "unit": "GW",
+  "source": "ETV Bharat / Power Ministry",
+  "url": "https://www.etvbharat.com/en/bharat/india-meets-record-peak-power-demand-of-257-dot-37-gw-without-shortfall-enn26051904481",
+  "kind": "published",
+  "note": "highest non-solar-hours peak, 22:29 (18 May 2026)",
+  "retrieved": "2026-11-06"
+ },
+ {
+  "id": "in.peak_winter",
+  "value": 245.4,
+  "unit": "GW",
+  "source": "Ministry of Power via RenewableWatch",
+  "url": "https://renewablewatch.in/2026/04/29/india-meets-its-all-time-peak-electricity-demand-of-256-gw-mop/",
+  "kind": "published",
+  "note": "FY2025-26 winter peak, 9 Jan 2026",
+  "retrieved": "2026-11-06"
+ },
+ {
+  "id": "in.installed",
+  "value": 524,
+  "unit": "GW",
+  "source": "ETV Bharat",
+  "url": "https://www.etvbharat.com/en/state/india-mobilises-all-power-sources-as-electricity-demand-hits-record-256-dot-1-gw-enn26042904164",
+  "kind": "published",
+  "note": "total installed capacity (~215.5 GW non-conventional), April 2026",
+  "retrieved": "2026-11-06"
+ },
+ {
+  "id": "in.freq_at_peak",
+  "value": 50.0,
+  "unit": "Hz",
+  "source": "Ministry of Power via SolarQuarter",
+  "url": "https://solarquarter.com/2026/04/29/india-records-all-time-high-peak-power-demand-of-256-1-gw-meets-supply-without-shortage/",
+  "kind": "published",
+  "note": "grid frequency at the 256.1 GW peak",
+  "retrieved": "2026-11-06"
+ },
+ {
+  "id": "in.coal_ramp_iegc",
+  "value": 1.0,
+  "unit": "% MCR/min",
+  "source": "NTPC presentation on draft IEGC; CERC tariff comments",
+  "url": "https://cercind.gov.in/2024/draft_reg/TTF2024/Comments/MPPGCL.pdf",
+  "kind": "published",
+  "note": "IEGC 2023: coal/lignite units declare >= 1 % of MCR per minute ramp up/down",
+  "retrieved": "2026-11-06"
+ },
+ {
+  "id": "in.coal_ramp_cea",
+  "value": [
+   3.0,
+   2.0
+  ],
+  "unit": "% MCR/min",
+  "source": "CEA Flexible Operation Regulations 2023 (quoted by Grid-India)",
+  "url": "https://cercind.gov.in/2024/draft_reg/TTF2024/Comments/Grid Controller of India Limited.pdf",
+  "kind": "published",
+  "note": ">= 3 %/min between 70-100 % MCR and >= 2 %/min between 55-70 %",
+  "retrieved": "2026-11-06"
+ },
+ {
+  "id": "in.coal_ramp_observed",
+  "value": [
+   0.5,
+   0.7
+  ],
+  "unit": "% MCR/min",
+  "source": "POSOCO ramp study (Powerline, July 2019)",
+  "url": "https://powerline.net.in/2019/07/01/reality-check/",
+  "kind": "published",
+  "note": "majority of stations declare 0.5-0.7 %/min; only ~35 % of units reach 1 %/min; 500 MW+ units 0.8-1 %",
+  "retrieved": "2026-11-06"
+ },
+ {
+  "id": "in.coal_min_load",
+  "value": 55,
+  "unit": "% MCR",
+  "source": "NTPC presentation on draft IEGC",
+  "url": "https://cercind.gov.in/2022/draft_reg/IEGC-PPT-2022/NTPC presentation on Draft IEGC.pdf",
+  "kind": "published",
+  "note": "technical minimum / minimum turndown 55 % of MCR",
+  "retrieved": "2026-11-06"
+ },
+ {
+  "id": "in.coal_test_dvc",
+  "value": 2.0,
+  "unit": "% MCR/min",
+  "source": "DVC Durgapur Unit-2 flexible-operation test (2022)",
+  "url": "https://informaticsjournals.com/index.php/ijprvd/article/download/32382/21902/59905",
+  "kind": "published",
+  "note": "505 MW unit achieved 2 %/min ramp in both directions, stable minimum 160 MW",
+  "retrieved": "2026-11-06"
+ },
+ {
+  "id": "in.line_400kv_twin_moose",
+  "value": {
+   "sil_mva": 517,
+   "thermal_mva": [
+    990,
+    1093
+   ]
+  },
+  "unit": "MVA",
+  "source": "CERC annexure XXIV (CEA loadability table)",
+  "url": "https://cercind.gov.in/2015/Reports/Annexure/Annexure-XXIV.pdf",
+  "kind": "published",
+  "note": "400 kV ACSR Moose twin: SIL 517 MVA, thermal limit ~990-1093 MVA per circuit",
+  "retrieved": "2026-11-06"
+ },
+ {
+  "id": "in.line_765kv_quad_bersimis",
+  "value": {
+   "sil_mva": 2194,
+   "thermal_mva": 4855
+  },
+  "unit": "MVA",
+  "source": "CERC annexure XXIV",
+  "url": "https://cercind.gov.in/2015/Reports/Annexure/Annexure-XXIV.pdf",
+  "kind": "published",
+  "note": "765 kV quad Bersimis: SIL 2194 MVA, thermal 4855 MVA",
+  "retrieved": "2026-11-06"
+ },
+ {
+  "id": "in.line_400kv_htls_twin",
+  "value": 1516,
+  "unit": "A",
+  "source": "REC PDCL RfP amendment (Wangoo-Panchkula)",
+  "url": "https://www.recpdcl.in/assets/data/pdf/Amendment_XVII_Shongtong_Tidong_06062024.pdf",
+  "kind": "published",
+  "note": "400 kV twin HTLS ampacity 1516 A (~1050 MVA per circuit)",
+  "retrieved": "2026-11-06"
+ },
+ {
+  "id": "in.relay_zones",
+  "value": {
+   "z1_pct": 80,
+   "z2_pct": 120,
+   "z2_time_s": [
+    0.3,
+    0.5
+   ],
+   "z3_time_s": [
+    0.8,
+    1.0
+   ]
+  },
+  "unit": "",
+  "source": "ERPC/CEA distance-protection philosophy (tutorial)",
+  "url": "https://www.scribd.com/document/514842083/Presentation-Part-1",
+  "kind": "published",
+  "note": "Z1 80 % instantaneous; Z2 120 % (or line + 50 % shortest adjacent) 0.3-0.5 s; Z3 120 % (line + longest adjacent) 0.8-1.0 s; power-swing block I2/I1 >= 0.2 3-5 s",
+  "retrieved": "2026-11-06"
+ },
+ {
+  "id": "np.peak_monsoon",
+  "value": 3248,
+  "unit": "MW",
+  "source": "NEA via Spotlight Nepal",
+  "url": "https://www.spotlightnepal.com/2026/07/27/peak-hour-electricity-demand-reaches-3248-mw/",
+  "kind": "published",
+  "note": "evening peak 27 Jul 2026; energy demand 73,629 MWh, 22,102 MWh exported",
+  "retrieved": "2026-11-06"
+ },
+ {
+  "id": "np.operating_capacity",
+  "value": 3740,
+  "unit": "MW",
+  "source": "NEA spokesperson via ETV Bharat / PTI",
+  "url": "https://www.etvbharat.com/en/international/nepal-plans-to-import-up-to-1100-mw-power-from-india-enn26092905020",
+  "kind": "published",
+  "note": "operating generation, Sep 2026, after ~640 MW lost to floods/landslides (4,200 MW before)",
+  "retrieved": "2026-11-06"
+ },
+ {
+  "id": "np.export_to_india",
+  "value": [
+   600,
+   800
+  ],
+  "unit": "MW",
+  "source": "NEA via BusinessToday / ShareSansar",
+  "url": "https://www.sharesansar.com/newsdetail/india-approves-up-to-654-mw-power-supply-to-nepal-for-18-hours-daily-2026-09-15",
+  "kind": "published",
+  "note": "exports to India Sep 2026; India approved up to 654 MW import for 18 h/day (no supply 18:00-24:00)",
+  "retrieved": "2026-11-06"
+ },
+ {
+  "id": "np.peak_dry_samples",
+  "value": {
+   "2026-01-29": 2202,
+   "2026-03-21": 2083,
+   "2026-06-22": 2629
+  },
+  "unit": "MW",
+  "source": "NEA daily energy update (Urja Khabar)",
+  "url": "https://www.urjakhabar.com/en/news/0809419795",
+  "kind": "published",
+  "note": "daily peak readings shown on the site header on those dates",
+  "retrieved": "2026-11-06"
+ },
+ {
+  "id": "eu.ce_reference_incident",
+  "value": 3000,
+  "unit": "MW",
+  "source": "ENTSO-E FCR dimensioning note (SO GL Art. 153)",
+  "url": "https://consultations.entsoe.eu/system-operations/synchronous-area-operational-agreement-policy-1-lo/supporting_documents/Article_A1_Explanatory_Note_for_FCR%20Dimensioning.pdf",
+  "kind": "published",
+  "note": "Continental Europe reference incident, both directions",
+  "retrieved": "2026-11-06"
+ },
+ {
+  "id": "eu.ce_freq_quality",
+  "value": {
+   "standard_range_mhz": 50,
+   "max_instantaneous_mhz": 800,
+   "max_steady_state_mhz": 200,
+   "restore_min": 15
+  },
+  "unit": "mHz",
+  "source": "ENTSO-E SOGL Annex III (via Norwegian regulation annex)",
+  "url": "https://www.regjeringen.no/contentassets/c88c6ef0f1da4a238cb81d1fe3db0822/vedlegg-til-forslag-til-forordning.pdf",
+  "kind": "published",
+  "note": "Continental Europe frequency quality parameters",
+  "retrieved": "2026-11-06"
+ },
+ {
+  "id": "eu.fcr",
+  "value": {
+   "full_activation_s": 30,
+   "full_activation_dev_mhz": 200,
+   "deadband_mhz": 10,
+   "per_incident_min": 15
+  },
+  "unit": "",
+  "source": "next-kraftwerke FCR / ENTSO-E SOGL",
+  "url": "https://www.next-kraftwerke.com/knowledge/frequency-containment-reserve-fcr",
+  "kind": "published",
+  "note": "FCR: +-3000 MW, full within 30 s at +-200 mHz, 15 min per incident, +-10 mHz dead band",
+  "retrieved": "2026-11-06"
+ },
+ {
+  "id": "eu.ce_power_frequency_char",
+  "value": 19500,
+  "unit": "MW/Hz",
+  "source": "mainsfrequency.com citing ENTSO-E Operation Handbook",
+  "url": "https://mainsfrequency.com/frequ_info_en.htm",
+  "kind": "published",
+  "note": "~15,000 MW/Hz from primary control + load self-regulation = ~19,500 MW/Hz",
+  "retrieved": "2026-11-06"
+ },
+ {
+  "id": "gcc.hvdc_btb",
+  "value": 1800,
+  "unit": "MW",
+  "source": "GCCIA / Alstom-AREVA (T&D World)",
+  "url": "https://www.tdworld.com/overhead-transmission/article/20962528/multi-country-shared-energy-system-inaugurated-in-the-gulf",
+  "kind": "published",
+  "note": "Al Fadhili back-to-back HVDC 1800 MW (50 Hz GCC grid <-> 60 Hz Saudi grid); phase I was 1200 MW",
+  "retrieved": "2026-11-06"
+ },
+ {
+  "id": "gcc.interconnector_mw",
+  "value": {
+   "KSA": 1200,
+   "KW": 1200,
+   "BH": 600,
+   "QA": 750,
+   "AE": 900,
+   "OM": 400
+  },
+  "unit": "MW",
+  "source": "IJEEE 2014 (GCCIA HVDC paper)",
+  "url": "https://www.doi.org/10.12720/IJEEE.2.3.207-213",
+  "kind": "published",
+  "note": "per-country interconnector capacity (since extended: Kuwait toward 3000 MW, UAE 2400 -> 3500 MW by Q1 2027)",
+  "retrieved": "2026-11-06"
+ },
+ {
+  "id": "gcc.peaks_2024",
+  "value": {
+   "KSA": 72.9,
+   "AE": 34.0,
+   "KW": 17.64,
+   "OM": 8.4,
+   "QA_2023": 9.81,
+   "BH_2023": 3.8
+  },
+  "unit": "GW",
+  "source": "AGSI",
+  "url": "https://agsi.org/analysis/the-reach-of-the-gccs-booming-renewables-sector-exceeds-grasp/",
+  "kind": "published",
+  "note": "national peak demands",
+  "retrieved": "2026-11-06"
+ },
+ {
+  "id": "gcc.two_peaks",
+  "value": "two peaks and two minima per day",
+  "unit": "",
+  "source": "GCCIA CEO (The Energy Year)",
+  "url": "https://theenergyyear.com/articles/shared-demands/",
+  "kind": "published",
+  "note": "load shape qualitative fact used for the synthetic profile",
+  "retrieved": "2026-11-06"
+ },
+ {
+  "id": "in.nonsolar_ratio",
+  "value": 0.949,
+  "unit": "pu",
+  "source": "derived",
+  "url": "",
+  "kind": "derived",
+  "note": "non-solar peak / record peak = 247.21 / 260.45",
+  "retrieved": "2026-11-06"
+ },
+ {
+  "id": "in.winter_ratio",
+  "value": 0.942,
+  "unit": "pu",
+  "source": "derived",
+  "url": "",
+  "kind": "derived",
+  "note": "winter peak / record peak",
+  "retrieved": "2026-11-06"
+ },
+ {
+  "id": "np.dry_ratio",
+  "value": 0.678,
+  "unit": "pu",
+  "source": "derived",
+  "url": "",
+  "kind": "derived",
+  "note": "Jan-2026 daily peak 2,202 MW / monsoon peak 3,248 MW",
+  "retrieved": "2026-11-06"
+ },
+ {
+  "id": "spec.ne39_dynamics",
+  "value": {
+   "H_s": "4.0-5.0 (mean 4.5) thermal/hydro, 23.3 for the large equivalent unit at bus 39",
+   "D_pu": "0.01-0.05",
+   "Td0p_s": "6.0-8.0",
+   "base_mva": 100,
+   "freq_hz": "50 (India) / 60 (US)"
+  },
+  "unit": "",
+  "source": "project parameter set (user)",
+  "url": "",
+  "kind": "specified",
+  "note": "per-unit assignment inside the ranges is this project's (l1_twin/ne39.py); the loss of the 1000 MW unit also removes its 23.3 s of inertia",
+  "retrieved": "2026-11-06"
+ },
+ {
+  "id": "spec.trip_settings",
+  "value": {
+   "f_over": [
+    50.5,
+    60.5
+   ],
+   "f_under": [
+    49.2,
+    59.2
+   ],
+   "v_over_pu_time_s": [
+    1.1,
+    0.16
+   ],
+   "v_under_pu_time_s": [
+    0.85,
+    2.0
+   ]
+  },
+  "unit": "Hz / pu / s",
+  "source": "project parameter set (user)",
+  "url": "",
+  "kind": "specified",
+  "note": "labelled IEEE 1547 in the request; 1547 is a 60 Hz DER standard, so these are used as generic generator/area trip limits; the frequency trip delay (0.2 s) is an assumption",
+  "retrieved": "2026-11-06"
+ },
+ {
+  "id": "spec.opal_io",
+  "value": {
+   "module": "OP5330/OP5340",
+   "v_range_V": 10.0,
+   "bits": 16
+  },
+  "unit": "",
+  "source": "project parameter set (user)",
+  "url": "",
+  "kind": "specified",
+  "note": "locked in l1_twin/hil_channelmap.PROFILES with verified=False: compare with the datasheet of the card fitted",
+  "retrieved": "2026-11-06"
+ },
+ {
+  "id": "spec.emission_factors",
+  "value": {
+   "grid_in_kg_per_kwh": 0.71,
+   "renewable_kg_per_kwh": 0.0
+  },
+  "unit": "kg CO2/kWh",
+  "source": "project parameter set (user)",
+  "url": "",
+  "kind": "specified",
+  "note": "all-India average mix baseline; not the official CEA value of any specific year",
+  "retrieved": "2026-11-06"
+ },
+ {
+  "id": "spec.user_double_peak",
+  "value": "off-peak 0.45-0.55 (00-05), morning 0.85-0.95 (08-11), mid-day 0.70 (12-16), evening 1.00 (18-22)",
+  "unit": "pu of peak",
+  "source": "project parameter set (user)",
+  "url": "",
+  "kind": "specified",
+  "note": "double-peak anchor requested for load_csv_profile. NOTE: the published 2026 India record (260.45 GW) was at 15:40, i.e. in the solar hours, so a 0.70 mid-day drop does not describe 2026 all-India net demand; keep `india` (published anchors) for studies meant to reproduce 2026 and use `india_double_peak` for the specified benchmark",
+  "retrieved": "2026-11-06"
+ },
+ {
+  "id": "syn.hourly_shapes",
+  "value": "gaussian-bump diurnal shapes per region",
+  "unit": "pu",
+  "source": "this project",
+  "url": "",
+  "kind": "synthetic",
+  "note": "peak hours and shoulder ratios anchored to the published peaks; shapes are NOT measured",
+  "retrieved": "2026-11-06"
+ },
+ {
+  "id": "syn.seasonal_factors",
+  "value": "monthly multipliers per region",
+  "unit": "pu",
+  "source": "this project",
+  "url": "",
+  "kind": "synthetic",
+  "note": "India/GCC/ENTSO-E from the published winter/summer peak ratios where given, otherwise assumed",
+  "retrieved": "2026-11-06"
+ },
+ {
+  "id": "syn.noise_growth",
+  "value": "AR(1) noise sigma 1.5 %, growth 4 %/yr (India), 0 elsewhere",
+  "unit": "",
+  "source": "this project",
+  "url": "",
+  "kind": "synthetic",
+  "note": "to make a long timeline; not forecast",
+  "retrieved": "2026-11-06"
+ },
+ {
+  "id": "syn.ne39_units",
+  "value": "unit kinds/H/tau_g/tau_t in l1_twin/ne39.py",
+  "unit": "",
+  "source": "this project",
+  "url": "",
+  "kind": "synthetic",
+  "note": "unit sizes follow the user's spec (250-1000 MW, 6200 MW); kinds and dynamics are assumptions, ramps follow the published Indian coal figures",
+  "retrieved": "2026-11-06"
+ },
+ {
+  "id": "syn.ne39_ratings",
+  "value": "1200/1400/1600 MVA, N-1 <= 65 % of rating",
+  "unit": "MVA",
+  "source": "user spec + this project",
+  "url": "",
+  "kind": "synthetic",
+  "note": "classes from the user's 1200-1600 MVA range; assignment rule in tools/export_ne39.py",
+  "retrieved": "2026-11-06"
+ }
+]

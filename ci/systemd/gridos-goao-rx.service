@@ -1,0 +1,17 @@
+[Unit]
+Description=GRID-OS GOAO receiver (Rust) — replace the print loop with the DAC write of your RT target
+After=network-online.target
+
+[Service]
+User=gridos
+ExecStart=/opt/gridos/bin/goao_rx --port 5005 --bits 16 --range 10 --policy zero --watchdog 0.5 --print-every 1000
+# real-time placement (see docs/BAREMETAL.md: isolcpus=3, PREEMPT_RT); safe state on any exit is the watchdog's job, not this unit's
+CPUAffinity=3
+CPUSchedulingPolicy=fifo
+CPUSchedulingPriority=90
+Restart=always
+RestartSec=0.2
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target

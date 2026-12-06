@@ -1,0 +1,23 @@
+[Unit]
+Description=GRID-OS analog-output loop to the real-time target
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=gridos
+Group=gridos
+EnvironmentFile=/etc/gridos/gridos.env
+# long-running loop from the configured backend; the driver's watchdog puts the outputs in the configured safe state if frames stop
+ExecStart=/opt/gridos/venv/bin/gridos hil-run --config /etc/gridos/gridos.toml --seconds 31536000
+Restart=on-failure
+RestartSec=2
+# real-time scheduling for the loop (the config also sets cpu / fifo_priority)
+AmbientCapabilities=CAP_SYS_NICE
+LimitRTPRIO=95
+LimitMEMLOCK=infinity
+CPUAffinity=3
+Nice=-10
+NoNewPrivileges=false
+
+[Install]
+WantedBy=multi-user.target

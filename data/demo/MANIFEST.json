@@ -1,0 +1,96 @@
+{
+ "synthetic": true,
+ "seed": 2026,
+ "generator": "gridos.demo.data.generate",
+ "files": {
+  "demand/SYN_demand_EU.csv": {
+   "rows": 1440,
+   "sha256": "7cb0c8b730df09587baff5a653ad9dfcfb13606554db8ce6f73a2ac61e58711f"
+  },
+  "demand/SYN_demand_IN.csv": {
+   "rows": 1440,
+   "sha256": "59f9da80f78ed0cdc9ec512ddbd24a824c09a195fba0d08b5906b083735565d7"
+  },
+  "demand/SYN_demand_ME.csv": {
+   "rows": 1440,
+   "sha256": "a63a56ae5ca9e6eb601be3f529ece15db5d87c35525016095d93ce27bf7f0c7e"
+  },
+  "demand/SYN_demand_NP.csv": {
+   "rows": 1440,
+   "sha256": "dc2c4cb1392a4f97a635a1a2a8e63726171a4d6632e351c9f489af2f8766e0d0"
+  },
+  "demand/SYN_demand_US.csv": {
+   "rows": 1440,
+   "sha256": "57a2e55aedf2141107676a668f6c46e5cbce081bfa40f4ea34c9e28d3e225bc4"
+  },
+  "hydrogen/SYN_curtailment_day.csv": {
+   "rows": 24,
+   "sha256": "e1bdbab751ac6d4a98c683264c8f2556375c3f2f6447fd887475bac9edb851f4"
+  },
+  "hydrogen/SYN_netback_DEMO.json": {
+   "rows": 1,
+   "sha256": "b089728e9cb43fe71277f6c343c919ff3cc9d843b073a0ecf6f57cf9d2063715"
+  },
+  "meters/SYN_meters_15min.csv": {
+   "rows": 5760,
+   "sha256": "bf25ba573b985f7c6775d36f16ed5272aa770146eab056583696922ff0a28af6"
+  },
+  "refinery/SYN_siteA_gens.csv": {
+   "rows": 5,
+   "sha256": "e1ec83937dd38c1a0cd1963f98f0d34d0fa89b21bfe535098de93d8b788498fa"
+  },
+  "refinery/SYN_siteA_loads.csv": {
+   "rows": 11,
+   "sha256": "f9a6ffc75f7c2d451fc592cddfdb4115b326ea0e2f25a63ad4146bc3cdb79a52"
+  },
+  "refinery/SYN_siteB_gens.csv": {
+   "rows": 3,
+   "sha256": "acf6c8455c42cf1abcce66fc9759b3480d29927413b70a2381c176df70f589d8"
+  },
+  "refinery/SYN_siteB_loads.csv": {
+   "rows": 6,
+   "sha256": "12b28fe4b8ebd848d6dcdff1e97f45212dd8fcaca3b1d6e6b0584f1643abdf2f"
+  },
+  "templates/authorisation.json": {
+   "rows": 1,
+   "sha256": "4d58101482d42095333db87241ed3477dee84b201659aaa22909b07db4390568"
+  },
+  "templates/disturbance.csv": {
+   "rows": 1,
+   "sha256": "f266a9f782d8485523c28a13b4e70232e7b8384a9a7192fd41d04b600ed4dd8e"
+  },
+  "templates/emission_factors.csv": {
+   "rows": 1,
+   "sha256": "d52a15ef9011af0f8de78265597f4fa8c6b4ac34603b6c2ad4e5fdfea6212dfb"
+  },
+  "templates/line_ratings.csv": {
+   "rows": 1,
+   "sha256": "3ba61b6e760b41a48a0417616b69ca87b38075e3a62d69f4e9583dc7d278a6fa"
+  },
+  "templates/relay_settings.csv": {
+   "rows": 1,
+   "sha256": "fe90428d90d17fc943b725b7b55517329ef31a2be2e905911d879c9e7c03dc00"
+  },
+  "templates/telemetry.csv": {
+   "rows": 1,
+   "sha256": "e1d3321bffe780cc4dfe12bcaa57580c41d4965b71bd4a069fd41a4f3eed1ed6"
+  },
+  "templates/unit_table.csv": {
+   "rows": 1,
+   "sha256": "bebc61ead83baec1610af8e6b32d838226a4a4d817039ca4fcfa5f0d73307889"
+  },
+  "transformer/SYN_transformer_heatrun_reports.csv": {
+   "rows": 6,
+   "sha256": "9751b9a84aeeaeb38c5c7e272797b0bb796043ccc0fee2bbc639f0167eebb3ea"
+  },
+  "transformer/SYN_transformer_loading.csv": {
+   "rows": 3456,
+   "sha256": "5ca084691d63229890d15e68915cc3a44f1acecb15cbac1ba7312cead58cca3f"
+  },
+  "wildfire/SYN_ignition_history.csv": {
+   "rows": 17280,
+   "sha256": "5818a149ac1125d6e0bcadcce2c502f50c70e71cb87ca5f53c434f54d03559f6"
+  }
+ },
+ "notice": "ALL DATA IN THIS FOLDER IS SYNTHETIC. It describes no real utility, refinery, feeder or transformer."
+}

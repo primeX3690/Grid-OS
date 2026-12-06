@@ -1,0 +1,39 @@
+{
+  "_note": "Assumptions needed to turn the user's aggregate spec into a solvable network. The spec has no generation, no intra-area wiring, no reactive data.",
+  "generation_mw": {
+    "1": 90.0,
+    "2": 700.0,
+    "3": 60.0
+  },
+  "slack_area": 2,
+  "power_factor": 0.95,
+  "intra_area_tie": {
+    "x_pu": 0.0005,
+    "r_pu": 5e-05,
+    "rating_mva": 5000
+  },
+  "load_priority_shares": [
+    [
+      "CRITICAL",
+      0.2
+    ],
+    [
+      "ESSENTIAL",
+      0.2
+    ],
+    [
+      "NORMAL",
+      0.2
+    ],
+    [
+      "NORMAL",
+      0.2
+    ],
+    [
+      "DEFERRABLE",
+      0.2
+    ]
+  ],
+  "stress_derate": 0.3,
+  "_stress_note": "stress_derate is a MULTIPLIER on every thermal limit: 0.30 means limits x0.30 (a 70 % reduction). The user's newer area-level file defines derating as a 30 % REDUCTION (x0.70), which does NOT overload any line of this grid (tested). 1.0 = nameplate."
+}

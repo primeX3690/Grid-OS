@@ -1,0 +1,9 @@
+{
+  "as_of": "2026-11-26",
+  "purpose": "Design practice the refinery modules follow, from published utility/industrial papers. A real tie/load list for a named site is confidential and is an INPUT (CSV loaded with gridos.l4_ai.refinery_islanding_io.load_site).",
+  "practice": [
+    {"point": "power management systems measure import at the point of interconnection and calculate the load to shed for each contingency (contingency-based load shedding), keeping critical loads", "source": "CIGRE US National Committee paper on a North American refinery PMS", "url": "https://cigre-usnc.org/wp-content/uploads/2015/10/Mraz.pdf"},
+    {"point": "fast generation-shedding/runback and load shedding keep a large refinery/IGCC complex stable after islanding; tested with real-time hardware-in-the-loop", "source": "SEL paper on an IGCC/refinery power management system", "url": "https://selinc.com/api/download/140312/?lang=en"},
+    {"point": "ROCOF-supervised UFLS sheds less load than conventional fixed-stage UFLS in a 2000 MW study, and fixed stages risk over-shedding when RoCoF is high", "source": "SEL paper on ROCOF-supervised UFLS", "url": "https://selinc.com/api/download/140755"}
+  ]
+}

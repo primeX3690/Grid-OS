@@ -1,0 +1,36 @@
+name: hil
+# Hardware-in-the-loop on the bare-metal runner that sits next to the Opal-RT / RTDS target.
+# Register the runner with the labels  self-hosted, linux, bare-metal, opal-rt  (ci/runner/README.md). Never run this on a hosted runner: it talks to real hardware.
+on:
+  workflow_dispatch:
+    inputs:
+      seconds: { description: "loop duration for the timing test (s)", default: "10" }
+  schedule: [{ cron: "17 2 * * *" }]
+concurrency: { group: hil-target, cancel-in-progress: false }     # one run at a time owns the target
+jobs:
+  hil:
+    runs-on: [self-hosted, linux, bare-metal, opal-rt]
+    timeout-minutes: 45
+    env:
+      GRIDOS_HIL: "1"
+      GRIDOS_CONFIG: configs/gridos.toml
+      GRIDOS_SECRET: ${{ secrets.GRIDOS_SECRET }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: real-time host sanity (isolated cores, governor, RT scheduling)
+        run: bash ci/scripts/check_rt_host.sh
+      - name: environment
+        run: |
+          python3 -m venv .venv && . .venv/bin/activate
+          pip install -e ".[api,dev]"
+          gridos config-check configs/gridos.toml
+      - name: hardware tests (analog outputs, loop timing)
+        run: . .venv/bin/activate && pytest -q -m hil tests/hil
+      - name: soak run with the configured step
+        run: . .venv/bin/activate && gridos hil-run --config configs/gridos.toml --seconds ${{ inputs.seconds || '10' }} | tee hil-soak.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: hil-soak, path: hil-soak.json }
+      - name: outputs to a safe state
+        if: always()
+        run: . .venv/bin/activate && python -c "from gridos.config import build_driver, load_config; d = build_driver(load_config('configs/gridos.toml')); d.safe_state('ci cleanup'); d.close()"
