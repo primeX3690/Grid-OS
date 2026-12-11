@@ -19,12 +19,20 @@ from .powerflow import (B_I, B_TYPE, BR_B, BR_R, BR_STATUS, BR_X, BS, F_BUS, G_B
                         RATE_A, REF, SHIFT, T_BUS, TAP, VG, Network, PFResult, PowerFlowError)
 
 SPARSE_THRESHOLD = 400
+LU_THRESHOLD = 2000        # unknowns above which the direct Rust LU replaces BiCGSTAB
 NATIVE_SOLVE_FALLBACKS = 0
 
 
 def _solve_sparse_step(jacobian, mismatch: np.ndarray) -> np.ndarray:
     """Try the optional CSR BiCGSTAB kernel, retaining SuperLU as the robust fallback."""
     global NATIVE_SOLVE_FALLBACKS
+    if jacobian.shape[0] >= LU_THRESHOLD:
+        # large systems: Rust RCM+LU (direct, no iteration-count risk); falls back to SuperLU inside solve_sparse
+        from ..native_bridge import solve_sparse
+        try:
+            return solve_sparse(jacobian, -mismatch)
+        except (RuntimeError, ValueError) as exc:
+            raise PowerFlowError("singular Jacobian") from exc
     if _native is not None:
         matrix = jacobian.tocsr()
         try:

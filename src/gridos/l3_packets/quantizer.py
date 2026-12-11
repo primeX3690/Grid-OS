@@ -10,6 +10,7 @@
   that interval is quantised.
 """
 from __future__ import annotations
+from gridos.nominal import nominal_frequency
 
 import math
 from dataclasses import dataclass, field
@@ -42,7 +43,8 @@ class EnergyQuantizer:
 class SinglePhasePLL:
     """x(t) = A cos(theta): phase detector e = -x sin(theta_hat); PI filter -> frequency; integrator -> theta_hat."""
 
-    def __init__(self, fs: float, f0: float = 50.0, kp: float = 80.0, ki: float = 3000.0, amp: float = 1.0):
+    def __init__(self, fs: float, f0: float = None, kp: float = 80.0, ki: float = 3000.0, amp: float = 1.0):
+        f0 = nominal_frequency() if f0 is None else f0
         self.fs, self.f0, self.kp, self.ki, self.amp = fs, f0, kp, ki, amp
         self.theta = 0.0
         self.integ = 0.0

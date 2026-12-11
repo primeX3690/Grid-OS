@@ -9,6 +9,7 @@
 Limits (written in the output, not hidden): these are the standard curve shapes and a controller model; no inverter, charger or standard conformance test was run.
 """
 from __future__ import annotations
+from gridos.nominal import nominal_frequency
 
 import math
 from dataclasses import dataclass
@@ -29,7 +30,8 @@ def volt_var(v_pu: float, q_max_pu: float = 0.44, v1: float = 0.92, v2: float = 
     return -q_max_pu
 
 
-def freq_watt(f_hz: float, p_avail_pu: float = 1.0, f_nom: float = 50.0, deadband_hz: float = 0.03, droop: float = 0.05) -> float:
+def freq_watt(f_hz: float, p_avail_pu: float = 1.0, f_nom: float = None, deadband_hz: float = 0.03, droop: float = 0.05) -> float:
+    f_nom = nominal_frequency() if f_nom is None else f_nom
     over = f_hz - f_nom - deadband_hz
     if over <= 0:
         return p_avail_pu
@@ -75,7 +77,8 @@ class V2GController:
         return -p
 
 
-def thd_percent(v: np.ndarray, fs: float, f0: float = 50.0, max_h: int = 50) -> float:
+def thd_percent(v: np.ndarray, fs: float, f0: float = None, max_h: int = 50) -> float:
+    f0 = nominal_frequency() if f0 is None else f0
     n = int(round(fs / f0)) * int(len(v) // int(round(fs / f0)))                    # whole cycles
     x = np.asarray(v[:n], float) * np.hanning(n) if False else np.asarray(v[:n], float)
     spec = np.abs(np.fft.rfft(x)) / n * 2.0

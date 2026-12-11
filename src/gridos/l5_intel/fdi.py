@@ -9,6 +9,7 @@
   error that is not there and moves the real frequency. The mitigation is redundant sensors with a median vote. The numbers come out of the simulation; they are not set in advance.
 """
 from __future__ import annotations
+from gridos.nominal import nominal_frequency
 
 import numpy as np
 from scipy import stats
@@ -72,8 +73,9 @@ def crosscheck(x_est: np.ndarray, pmu_idx: list[int], pmu_angles: np.ndarray, to
 
 
 def agc_under_fdi(bias_hz: float = 0.35, n_sensors: int = 3, attacked: int = 1, mitigate: bool = False, t_end: float = 120.0, dt: float = 0.05, load_step_pu: float = 0.03,
-                  h_s: float = 5.0, d_pu: float = 1.0, ki: float = 0.12, s_mw: float = 5000.0, f_nom: float = 50.0) -> dict:
+                  h_s: float = 5.0, d_pu: float = 1.0, ki: float = 0.12, s_mw: float = 5000.0, f_nom: float = None) -> dict:
     """Single-area model with a load step at t = 5 s. AGC (integral on the measured frequency error) trusts the sensor(s). ``attacked`` of ``n_sensors`` read ``bias_hz`` too high."""
+    f_nom = nominal_frequency() if f_nom is None else f_nom
     f = f_nom; pm = 0.0; agc = 0.0; tr = []; f_min = f_nom
     nstep = int(t_end / dt)
     for i in range(nstep):

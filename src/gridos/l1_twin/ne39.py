@@ -10,6 +10,8 @@ response sweep over governor lag tau_g (0.05-0.25 s) and turbine/reheater lag ta
 frequency response is limited by headroom and the governor/turbine lags, not by them.
 """
 from __future__ import annotations
+from gridos.nominal import nominal_frequency
+from dataclasses import field as _dc_field
 
 from dataclasses import dataclass
 
@@ -50,7 +52,7 @@ UNITS = (Unit(30, 250.0, "hydro", 10.0, 0.10, 0.25, _H[30], _D[30], _TD0[30]), U
 class TripSettings:
     """Standard protection thresholds (your parameter set; 50 Hz India / 60 Hz US). Labelled 'IEEE 1547' in the request: 1547 itself is a 60 Hz DER interconnection standard,
     so these are used here as generic generator/area trip limits. Voltage trips: V > 1.1 pu after 0.16 s, V < 0.85 pu after 2.0 s. Frequency delay is not given: 0.2 s assumed."""
-    f_nom: float = 50.0
+    f_nom: float = _dc_field(default_factory=nominal_frequency)
     f_over: float = 50.5
     f_under: float = 49.2
     t_freq_s: float = 0.2

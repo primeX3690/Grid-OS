@@ -15,6 +15,7 @@ drift: ~15x lower 30 s error than "no change" in the test), none on steps, and o
 falls back to the window mean (bounded, not skilful).  It is a trend extrapolator, not a dynamic-model predictor.
 """
 from __future__ import annotations
+from gridos.nominal import nominal_frequency
 
 import math
 from dataclasses import dataclass, field
@@ -65,8 +66,9 @@ class HarmonicFilter:
     off-nominal frequency is tracked from the angle advance between successive windows.
     """
 
-    def __init__(self, fs: float, f_nom: float = 50.0, harmonics_for_thd: tuple = (2, 3, 4, 5, 6, 7, 9, 11, 13),
+    def __init__(self, fs: float, f_nom: float = None, harmonics_for_thd: tuple = (2, 3, 4, 5, 6, 7, 9, 11, 13),
                  f_smooth_s: float = 0.04):
+        f_nom = nominal_frequency() if f_nom is None else f_nom
         self.fs, self.f_nom = fs, f_nom
         self.n = int(round(fs / f_nom))
         if abs(self.n * f_nom - fs) > 1e-6 * fs:

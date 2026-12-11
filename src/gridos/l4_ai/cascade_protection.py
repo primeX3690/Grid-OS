@@ -13,6 +13,8 @@ Every action carries the software decision time.  Nothing here trips a breaker: 
 kinetic loop (l4_ai/kinetic.py), which is where the latency budget against real relays is stated.
 """
 from __future__ import annotations
+from gridos.nominal import nominal_frequency
+from dataclasses import field as _dc_field
 
 import time
 from dataclasses import dataclass, field
@@ -38,7 +40,7 @@ class StateVector:
 class ProtectionContext:
     loads_mw: dict = field(default_factory=dict)         # class -> MW (for shedding)
     ek_mws: float = 3000.0                               # kinetic energy of the area (MW*s)
-    f_nom: float = 50.0
+    f_nom: float = _dc_field(default_factory=nominal_frequency)
     storage_headroom_mw: float = 0.0
     packets: list = field(default_factory=list)
     surplus: dict = field(default_factory=dict)

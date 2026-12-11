@@ -18,6 +18,8 @@ load reference. Both are optional and off by default (existing behaviour and the
 Not modelled: stator transients, damper windings, d-axis (saliency) saturation, subtransient dynamics. All parameters illustrative.
 """
 from __future__ import annotations
+from gridos.nominal import nominal_frequency
+from dataclasses import field as _dc_field
 
 import cmath
 import math
@@ -25,7 +27,6 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
-W0 = 2 * math.pi * 50.0
 
 
 @dataclass
@@ -128,7 +129,7 @@ class MachineParams:
     p0: float = 0.9
     q0: float = 0.3
     vt0: float = 1.0
-    f0: float = 50.0
+    f0: float = _dc_field(default_factory=nominal_frequency)
 
 
 STATE_NAMES = ["delta", "dw", "Eq", "Vm", "Efd", "xw", "x1", "x2", "valve", "turbine"]    # last two exist only with the governor enabled
@@ -230,7 +231,7 @@ class SMIB:
                 cap = min(cap, (self.oel.pickup if self.oel_active else self.oel.ceiling) * self.if_rated)
             tgt = max(a.efd_min, min(cap, tgt))
         d = np.zeros(len(x))
-        d[0] = W0 * dw
+        d[0] = 2.0 * math.pi * mp.f0 * dw
         d[1] = (self.mech_power(x) - pe - mp.d * dw) / (2 * mp.h)
         d[2] = (x[4] - x[2] * (1.0 + self.sat.se(abs(o["E"]))) - (mp.xd - mp.xdp) * o["id"]) / mp.td0p
         d[3] = (vt - x[3]) / a.tr

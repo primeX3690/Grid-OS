@@ -2,6 +2,12 @@ use numpy::{PyArrayMethods, PyReadonlyArray1};
 use pyo3::exceptions::{PyRuntimeError, PyValueError};
 use pyo3::prelude::*;
 
+mod edge;
+mod license;
+mod protocols;
+mod sparse;
+mod thermal;
+
 fn validate_csr(values: &[f64], col_indices: &[i64], row_ptr: &[i64], rhs: &[f64]) -> PyResult<usize> {
     let n = rhs.len();
     if row_ptr.len() != n + 1
@@ -253,5 +259,22 @@ fn gridos_native(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_function(wrap_pyfunction!(interpolate_many, module)?)?;
     module.add_function(wrap_pyfunction!(idmt_trip_time, module)?)?;
     module.add_function(wrap_pyfunction!(breaker_failure_step, module)?)?;
+    module.add_function(wrap_pyfunction!(protocols::modbus_decode_frames, module)?)?;
+    module.add_function(wrap_pyfunction!(protocols::modbus_encode, module)?)?;
+    module.add_function(wrap_pyfunction!(protocols::modbus_registers, module)?)?;
+    module.add_function(wrap_pyfunction!(protocols::iec104_split, module)?)?;
+    module.add_function(wrap_pyfunction!(protocols::iec104_apci, module)?)?;
+    module.add_function(wrap_pyfunction!(protocols::iec104_asdu, module)?)?;
+    module.add_function(wrap_pyfunction!(protocols::dnp3_crc, module)?)?;
+    module.add_function(wrap_pyfunction!(protocols::dnp3_parse_link, module)?)?;
+    module.add_function(wrap_pyfunction!(protocols::c37118_crc, module)?)?;
+    module.add_function(wrap_pyfunction!(protocols::c37118_data, module)?)?;
+    module.add_function(wrap_pyfunction!(protocols::dlms_decode_data, module)?)?;
+    module.add_function(wrap_pyfunction!(thermal::ieee738_ampacity, module)?)?;
+    module.add_function(wrap_pyfunction!(thermal::ieee738_conductor_temp, module)?)?;
+    module.add_function(wrap_pyfunction!(license::license_verify, module)?)?;
+    module.add_function(wrap_pyfunction!(sparse::solve_csr_lu, module)?)?;
+    module.add_class::<edge::EdgeRing>()?;
+    module.add_class::<edge::StoreForward>()?;
     Ok(())
 }

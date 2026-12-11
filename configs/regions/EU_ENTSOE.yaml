@@ -1,0 +1,8 @@
+schema: 1
+id: EU_ENTSOE
+region_preset: EU
+f_nom_hz: 50.0
+base_mva: 100.0
+grid_code_file: gridcodes/EU-SOGL-ILLUSTRATIVE.yaml
+ambient_design_c: 35.0
+note: "RoCoF protection + synthetic inertia; negative-price / redispatch absorption"

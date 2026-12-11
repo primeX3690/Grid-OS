@@ -1,0 +1,6 @@
+device: {name: legacy-scada-demo, byte_order: big, word_order: big}
+tags:
+  - {tag: FDR1_P,   canonical: feeder1.p_kw,  source: {space: holding, address: 0,  type: s16}, scale: 0.1, unit: kW, lo: -5000, hi: 5000}
+  - {tag: FDR1_E,   canonical: feeder1.e_kwh, source: {space: holding, address: 1,  type: u32}, scale: 1.0, unit: kWh, lo: 0, hi: 4.0e9}
+  - {tag: CB1_CLOSED, canonical: cb1.closed,  source: {space: holding, address: 10, type: bit, bit: 3}}
+  - {tag: TAP_POS,  canonical: oltc1.tap,     source: {space: holding, address: 20, type: s16}, lo: -16, hi: 16, writable: true}

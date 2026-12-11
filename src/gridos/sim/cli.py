@@ -372,6 +372,14 @@ SCENARIOS = ["synthetic-inertia", "black-start", "cyber-attack", "cross-border",
 
 
 def main(argv=None) -> int:
+    import sys as _sys
+    _argv = _sys.argv[1:] if argv is None else list(argv)
+    if _argv and _argv[0] == "license":                     # delegated before parsing: these have their own options (argparse REMAINDER cannot pass leading --flags)
+        from gridos.licensing.cli import main as _lic_main
+        return _lic_main(_argv[1:])
+    if _argv and _argv[0] == "onboard":
+        from gridos.onboard.cli import main as _onb_main
+        return _onb_main(_argv[1:])
     p = argparse.ArgumentParser("gridos", description="GRID-OS National Energy Operating System")
     sub = p.add_subparsers(dest="cmd", required=True)
     r = sub.add_parser("run", help="run a scenario"); r.add_argument("scenario", choices=SCENARIOS + V07 + V08 + V09 + V10 + V11 + V12 + V13 + V14 + ["all", "v0.7", "v0.8", "spec", "domains", "field", "central", "regional"])
@@ -398,7 +406,15 @@ def main(argv=None) -> int:
     dm.add_argument("--out", default="outputs/demo"); dm.add_argument("--no-open", action="store_true"); dm.add_argument("--serve", action="store_true", help="afterwards start the dashboard on 127.0.0.1 (needs fastapi+uvicorn)")
     tp = sub.add_parser("tick-profile", help="per-tick execution time of every hot path against the 0.5 s budget"); tp.add_argument("--quick", action="store_true")
     z = sub.add_parser("fuzz", help="black-box fuzz the protocol parsers"); z.add_argument("target", nargs="?", default="all"); z.add_argument("--iterations", type=int, default=50000); z.add_argument("--seed", type=int, default=0)
+    lic = sub.add_parser("license", help="vendor tooling: keygen | issue | show (Ed25519 edition licences)"); lic.add_argument("rest", nargs=argparse.REMAINDER)
+    onb = sub.add_parser("onboard", help="country onboarding: map-tags | tune-physics | sync-protection | train-local-ai"); onb.add_argument("rest", nargs=argparse.REMAINDER)
     a = p.parse_args(argv)
+    if a.cmd == "license":
+        from gridos.licensing.cli import main as _lic_main
+        return _lic_main(a.rest)
+    if a.cmd == "onboard":
+        from gridos.onboard.cli import main as _onb_main
+        return _onb_main(a.rest)
     if a.cmd == "run":
         names = SCENARIOS if a.scenario == "all" else V07 if a.scenario == "v0.7" else V08 if a.scenario == "v0.8" else V09 if a.scenario == "spec" else V10 if a.scenario == "domains" else V11 if a.scenario == "field" else V12 if a.scenario == "central" else V13 if a.scenario == "regional" else [a.scenario]
         print(json.dumps({n: _summary(n) for n in names}, indent=2, default=lambda o: o.item() if hasattr(o, "item") else str(o)))

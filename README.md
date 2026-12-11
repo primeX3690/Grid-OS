@@ -11,6 +11,11 @@ L2  Decentralized Mesh & Ledger    signed DAG · gossip · partition-heal · Byz
 L1  Hardware Abstraction & Twin    multi-area swing dynamics · AC/DC power flow + N-1 · coupled co-simulation · MQTT/Modbus · UDP HIL
 ```
 
+## Round 14: production hardening (r14) - see docs/ADR-0002_production_hardening.md and docs/PRODUCTION_GUIDE.md
+Rust core (protocol framers, IEEE 738, sparse LU, edge store-and-forward, Ed25519 licence check) with Python fallbacks; five grid-loss engines; live/sim adapters with mTLS, dual-control actuation and a tamper-evident audit chain;
+five licensed editions (`gridos license ...`, 403 `LicenseScopeError`, UI gating); US/EU/MENA/India region packs with dynamic 50/60 Hz; 100,000-bus AC solve; generic HIL, tag mapping, declarative grid codes, coupled
+market clearing, PKCS#11/crypto-suite/residency layer; `gridos onboard --profile country.yaml`. Read section 3 of the ADR (corrections to the brief) and section 4 (not done) before quoting capabilities.
+
 ## Round 13: demo-ready (r13) — see README_DEMO.md, docs/ROBUSTNESS.md, docs/INTEGRATION.md, docs/REGION.md, docs/DATA_NEEDED.md, docs/AUDIT_R13.md
 * **One-click offline demo** (`RUN_DEMO.bat` / `python -m gridos.demo`): 16 acts, self-contained HTML report, outbound connections blocked and counted (must be 0).
 * **Synthetic demo data** (`data/demo/`, `gridos demo-data`): every loader reads it; all flagged SYNTHETIC; real files drop in with the same columns.

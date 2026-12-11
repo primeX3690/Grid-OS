@@ -6,6 +6,7 @@ import { BlackStartPanel, CascadePanel, CommsPanel, CoupledPanel, CosimPanel, Cr
   PowerFlowPanel, ProtectionPanel, ReplayPanel, SandboxPanel, ScalePanel, VoltagePanel } from "./panels";
 import { V2Panel } from "./V2Panel";
 import { SubstationSLD } from "./SubstationSLD";
+import { Gate, LicenseProvider, filterActs, useLicense } from "./license";
 
 function DemoBar({ script, active, setActive, loc }: { script: DemoScript; active: number; setActive: (i: number) => void; loc: Locale }) {
   const [showVideo, setShowVideo] = useState(false);
@@ -40,27 +41,29 @@ export default function App() {
   const [cur, setCur] = useState<Currency>("USD");
   useEffect(() => { applyLocale(loc); try { localStorage.setItem("gridos.locale", loc); } catch { /* private mode */ } }, [loc]);
   setActiveLocale(loc);                                   // synchronous: panels read the active locale while rendering, an effect would be one render late
-  const acts = script.state === "ready" ? script.data.acts : [];
+  const license = useLicense();
+  const acts = script.state === "ready" ? filterActs(script.data.acts, license) : [];
   const panel = acts[active]?.panel;
   return (
-    <>
+    <LicenseProvider value={license}>
       <header>
         <h1>⚡ GRID-OS</h1>
         <span className="pill">{health.state === "ready" ? `${health.data.pqc_active ? "🔐 PQC active · " : "⚠ classical · "}${health.data.kem}` : "…"}</span>
         <span className="pill">{health.state === "ready" ? `v${health.data.version}` : ""}</span>
+        {license.info && <span className="pill" data-testid="edition">{license.info.edition}{license.info.mode === "sandbox" ? " · sandbox" : ""}</span>}
         <span className="pill">{t(loc, "layers")}</span>
         <label className="pill">{t(loc, "language")}{" "}<select aria-label="language" value={loc} onChange={(e) => setLoc(parseLocale(e.target.value))}>{LOCALES.map((l) => <option key={l} value={l}>{l}</option>)}</select></label>
         <label className="pill">{t(loc, "currency")}{" "}<select aria-label="currency" value={cur} onChange={(e) => setCur(e.target.value as Currency)}>{CURRENCIES.map((c) => <option key={c} value={c}>{c}</option>)}</select>{" "}<span data-testid="money-sample">{formatMoney(1234567.5, cur, loc)}</span></label>
       </header>
-      {script.state === "ready" && <DemoBar script={script.data} active={active} setActive={setActive} loc={loc} />}
+      {script.state === "ready" && <DemoBar script={{ ...script.data, acts }} active={active} setActive={setActive} loc={loc} />}
       <main>
-        <OpsPanel active={panel} /><CosimPanel active={panel} /><CascadePanel active={panel} /><GuardPanel active={panel} />
-        <VoltagePanel active={panel} /><HvdcPanel active={panel} /><ProtectionPanel active={panel} /><ReplayPanel active={panel} />
-        <InertiaPanel /><NetworkDownPanel /><BlackStartPanel /><CrossBorderPanel /><CyberPanel /><PowerFlowPanel /><ScalePanel /><CoupledPanel /><CommsPanel />
+        <OpsPanel active={panel} /><CosimPanel active={panel} /><Gate module="cascade_guard"><CascadePanel active={panel} /></Gate><Gate module="cascade_guard"><GuardPanel active={panel} /></Gate>
+        <Gate module="hvdc_multiarea"><VoltagePanel active={panel} /></Gate><Gate module="hvdc_multiarea"><HvdcPanel active={panel} /></Gate><ProtectionPanel active={panel} /><ReplayPanel active={panel} />
+        <InertiaPanel /><NetworkDownPanel /><Gate module="black_start"><BlackStartPanel /></Gate><Gate module="curtailment_market"><CrossBorderPanel /></Gate><CyberPanel /><PowerFlowPanel /><ScalePanel /><CoupledPanel /><CommsPanel />
         <V2Panel />
         <SubstationSLD />
         <SandboxPanel />
       </main>
-    </>
+    </LicenseProvider>
   );
 }

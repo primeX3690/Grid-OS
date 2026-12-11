@@ -73,3 +73,20 @@ def schedule(pl: Plant, demand_m3h: np.ndarray, price: np.ndarray | None = None,
     return {"feasible": True, "q_m3h": q, "volume_m3": V, "power_mw": p_mw, "peak_mw": float(p_mw.max()), "cost": float(np.sum(p_mw * price * dt_h)),
             "flat_peak_mw": float(np.max(flat * pl.e_kwh_m3 / 1000.0)), "flat_cost": float(np.sum(flat * pl.e_kwh_m3 / 1000.0 * price * dt_h)),
             "water_served_m3": float(np.sum(demand_m3h) * dt_h)}
+
+
+def ro_solar_shift(pl: Plant, demand_m3h: np.ndarray, solar_mw: np.ndarray, grid_price: np.ndarray | None = None, solar_value: float = 0.1) -> dict:
+    """MENA pack: shift SWRO production into the solar-surplus hours. Price signal = grid price minus a bonus proportional to available solar, then ``schedule``.
+    Returns the plan and the share of plant energy drawn in hours where solar >= 50 % of its peak, versus the flat plan."""
+    T = len(demand_m3h)
+    base = np.ones(T) if grid_price is None else np.asarray(grid_price, float)
+    sig = base - solar_value * np.asarray(solar_mw, float) / max(float(np.max(solar_mw)), 1e-9) * float(np.max(base))
+    r = schedule(pl, demand_m3h, sig)
+    if not r.get("feasible"):
+        return r
+    sun = np.asarray(solar_mw) >= 0.5 * np.max(solar_mw)
+    e = r["power_mw"]
+    flat = np.clip(np.full(T, float(np.mean(demand_m3h))), pl.q_min_frac * pl.q_max_m3h, pl.q_max_m3h) * pl.e_kwh_m3 / 1000.0
+    r["solar_hours_share"] = float(e[sun].sum() / e.sum())
+    r["flat_solar_hours_share"] = float(flat[sun].sum() / flat.sum())
+    return r

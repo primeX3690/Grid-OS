@@ -1,0 +1,24 @@
+# SYNTHETIC example: every number here is invented for the demo/tests.
+country: Exampleland
+pack: IN_ASIA_AFRICA
+tag_map: tags.yaml
+sample_registers_csv: registers.csv
+canonical_points: [feeder1.p_kw, feeder1.e_kwh, cb1.closed, oltc1.tap]
+physics:
+  freq_event_csv: freq_event.csv
+  s_mw: 30000
+  loss_mw: 1800
+  fault_levels:
+    - {bus: SUBSTATION_A_132kV, sc_mva: 4000, kv: 132}
+    - {bus: SUBSTATION_B_33kV,  sc_mva: 900,  kv: 33}
+protection:
+  relays:
+    - {name: FDR_OC,  curve: IEC_NI, pickup_a: 400,  setting: 0.10, breaker_ms: 60}
+    - {name: TRF_OC,  curve: IEC_NI, pickup_a: 600,  setting: 0.30, breaker_ms: 60, backup_for: FDR_OC}
+  faults: {FDR_OC: 6000, TRF_OC: 6000}
+  ufls_configured: [[49.2, 5], [49.0, 10], [48.8, 10], [48.6, 10]]
+data:
+  load_csv: load.csv
+  meters_csv: meters.csv
+  holidays: ["1970-01-11", "1970-01-26"]
+output_dir: out

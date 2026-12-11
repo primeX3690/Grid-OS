@@ -12,6 +12,7 @@ Safety: on a backend error, a watchdog timeout or `safe_state()`, the outputs go
 skipped otherwise. For bare-metal deployment use a PREEMPT_RT kernel, isolate cores (`isolcpus`), and set `[hil]` in configs/gridos.toml.
 """
 from __future__ import annotations
+from gridos.nominal import nominal_frequency
 
 import abc
 import csv
@@ -128,7 +129,8 @@ class VoltageBlock(IOBlock):
     """CH01-CH04: Va, Vb, Vc, Vn (instantaneous, from the bus phasor)."""
     channels = ("Va", "Vb", "Vc", "Vn")
 
-    def __init__(self, kv_ll: float = 500.0, f_hz: float = 50.0):
+    def __init__(self, kv_ll: float = 500.0, f_hz: float = None):
+        f_hz = nominal_frequency() if f_hz is None else f_hz
         self.kv_ll, self.f = kv_ll, f_hz
 
     def signals(self, t: float, v_pu: complex, **_) -> dict:
@@ -141,7 +143,8 @@ class CurrentBlock(IOBlock):
     """CH05-CH08: Ia, Ib, Ic, In of the monitored line (instantaneous)."""
     channels = ("Ia", "Ib", "Ic", "In")
 
-    def __init__(self, kv_ll: float = 500.0, base_mva: float = 100.0, f_hz: float = 50.0):
+    def __init__(self, kv_ll: float = 500.0, base_mva: float = 100.0, f_hz: float = None):
+        f_hz = nominal_frequency() if f_hz is None else f_hz
         import math
         self.kv_ll, self.f, self.i_base = kv_ll, f_hz, base_mva * 1e6 / (math.sqrt(3) * kv_ll * 1e3)
 

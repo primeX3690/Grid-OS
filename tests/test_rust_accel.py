@@ -40,7 +40,7 @@ def test_native_or_python_swinging_door_matches_bounded_reference():
         estimate = v0 + (v1 - v0) * (timestamps[mask] - t0) / (t1 - t0)
         assert np.max(np.abs(values[mask] - estimate)) <= 0.05 + 1e-12
     if extension is not None:
-        native_t, native_y = extension.swing_door_trend(timestamps, values, 0.05)
+        native_t, native_y = extension.swinging_door_trend(timestamps, values, 0.05)
         assert list(zip(native_t, native_y)) == compressed
 
 

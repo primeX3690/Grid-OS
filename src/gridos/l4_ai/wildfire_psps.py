@@ -11,6 +11,7 @@ Middle settings (``protection_mode``): below the PSPS threshold but elevated, sw
 setting recommendation, not an automatic action; the zero-trust gate (l2_mesh.zerotrust) is what would authorise it.
 """
 from __future__ import annotations
+from gridos.nominal import nominal_frequency
 
 from dataclasses import dataclass
 
@@ -126,3 +127,78 @@ def load_ignition_csv(path: str) -> tuple[np.ndarray, np.ndarray]:
                 raise ValueError(f"line {i}: {e}")
             sc.append(risk(seg))
     return np.array(sc), np.array(ig)
+
+
+# ---------------------------------------------------------------- US pack: high-impedance-fault (HIF) detection + fast islanding
+class HifDetector:
+    """Arcing HIF detector on one phase current (CT secondary samples). A downed conductor draws only 5-50 A, so it never trips overcurrent; its
+    signature is an arc: *new* odd-harmonic (2nd/3rd/5th) content plus broadband inter-harmonic noise and half-cycle asymmetry, all varying randomly.
+    Because switching loads (SMPS, VFD) also make harmonics, every feature is measured as a CHANGE against a slowly adapting baseline, and a trip needs
+    ``confirm_windows`` consecutive anomalous 4-cycle windows. Honest timing: sub-cycle detection of a 10-30 A arc in a 400 A feeder is not
+    physically credible (HIF relays need ~0.2-2 s); what IS sub-cycle is the islanding ACTION once the decision is made (static transfer switch ~4-8 ms)."""
+
+    def __init__(self, fs: float, f0: float = None, cycles_per_window: int = 4, confirm_windows: int = 3, thr: float = 12.0, static_switch_ms: float = 6.0, warmup: int = 8):
+        f0 = nominal_frequency() if f0 is None else f0
+        self.fs, self.f0, self.cpw, self.confirm, self.thr = fs, f0, cycles_per_window, confirm_windows, thr
+        self.n = int(round(cycles_per_window * fs / f0))
+        self.base: np.ndarray | None = None
+        self.var: np.ndarray | None = None
+        self.hits = 0
+        self.static_switch_ms, self.warmup = static_switch_ms, warmup
+        self.t_window_ms = 1000.0 * self.n / fs
+
+    def features(self, w: np.ndarray) -> np.ndarray:
+        n = len(w)
+        spec = np.abs(np.fft.rfft(w * np.hanning(n))) / n
+        df = self.fs / n
+        k = lambda f: int(round(f / df))
+        i1 = max(spec[k(self.f0) - 1:k(self.f0) + 2].max(), 1e-9)
+        h = [spec[k(m * self.f0) - 1:k(m * self.f0) + 2].max() / i1 for m in (2, 3, 5)]
+        inter = np.array([spec[k(m * self.f0 + 0.5 * self.f0)] for m in range(2, 15)]) / i1
+        half = len(w) // (2 * self.cpw)
+        pos, neg = w[w > 0], w[w < 0]
+        asym = abs(pos.mean() + neg.mean()) / (abs(pos.mean()) + abs(neg.mean()) + 1e-9) if len(pos) and len(neg) else 0.0
+        return np.array([h[0], h[1], h[2], float(np.sqrt(np.mean(inter ** 2))), asym])
+
+    def update(self, w: np.ndarray) -> dict:
+        f = self.features(np.asarray(w, float))[:4]            # 2nd, 3rd, 5th harmonic ratio and inter-harmonic RMS (asymmetry is too noisy to trust alone)
+        if self.base is None:
+            self._warm = getattr(self, "_warm", [])
+            self._warm.append(f)
+            if len(self._warm) >= self.warmup:                 # learn the feeder's normal harmonic fingerprint (incl. SMPS/VFD loads)
+                W = np.array(self._warm)
+                self.base, self.var = W.mean(axis=0), W.var(axis=0)
+            return {"score": 0.0, "trip": False, "warming_up": True}
+        sigma = np.maximum.reduce([np.sqrt(self.var), 0.25 * np.abs(self.base), np.full(4, 2e-4)])
+        z = np.clip((f - self.base) / sigma, 0.0, None)
+        score = float(z[1] + 2.0 * z[3] + 0.5 * z[0] + 0.5 * z[2])
+        if score > self.thr:
+            self.hits += 1
+        else:
+            self.hits = 0
+            a = 0.05                                           # adapt only on normal windows so an arc cannot become the new normal
+            d = f - self.base
+            self.base = self.base + a * d
+            self.var = (1 - a) * self.var + a * d * d
+        trip = self.hits >= self.confirm
+        return {"score": score, "trip": trip, "detect_latency_ms": self.confirm * self.t_window_ms if trip else None,
+                "island_action_ms": self.static_switch_ms if trip else None}
+
+
+def synth_feeder_current(fs: float, f0: float, seconds: float, i_load: float = 300.0, smps_frac: float = 0.0, arc_a: float = 0.0, arc_start_s: float = 1e9,
+                         step_at_s: float = 1e9, step_frac: float = 0.0, seed: int = 0) -> np.ndarray:
+    """Test signal: sinusoidal load (+ optional 3rd/5th harmonic SMPS content, load step) with an optional arcing HIF (random-voltage arc, asymmetric)."""
+    rng = np.random.default_rng(seed)
+    t = np.arange(int(seconds * fs)) / fs
+    scale = np.where(t >= step_at_s, 1.0 + step_frac, 1.0)
+    w = 2 * np.pi * f0 * t
+    i = i_load * scale * (np.sin(w) + smps_frac * (0.8 * np.sin(3 * w + 0.5) + 0.5 * np.sin(5 * w + 1.0)))
+    i += rng.normal(0, 0.002 * i_load, len(t))
+    if arc_a > 0:
+        v = np.sin(w)
+        half = np.floor(2 * f0 * t).astype(int)
+        vth = (0.15 + 0.12 * rng.random(half.max() + 2))[half] * np.where(v > 0, 1.0, 1.6)      # random, asymmetric arc voltage per half-cycle
+        arc = np.sign(v) * np.clip(np.abs(v) - vth, 0, None) / (1 - vth.mean()) * arc_a
+        arc += rng.normal(0, 0.15 * arc_a, len(t)) * (np.abs(arc) > 0)                           # broadband arc noise
+        i = i + np.where(t >= arc_start_s, arc, 0.0)
+    return i

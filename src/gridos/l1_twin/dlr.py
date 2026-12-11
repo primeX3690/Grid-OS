@@ -92,3 +92,9 @@ def rating_mva(c: Conductor, kv_ll: float, ta: float, **kw) -> float:
 def three_phase_mva_static(c: Conductor, kv_ll: float, ta_design: float = 40.0, wind_ms: float = 0.6, sun_wm2: float = 1000.0) -> float:
     """What a static (worst-case) rating looks like: one ambient for all hours."""
     return rating_mva(c, kv_ll, ta_design, wind_ms=wind_ms, sun_wm2=sun_wm2)
+
+
+def extreme_heat_ampacity(c: "Conductor", ta_c: float = 55.0, sun_wm2: float = 1100.0, wind_ms: float = 0.6) -> dict:
+    """MENA pack: ampacity at 55 C+ ambient and peak irradiance against the 40 C / 1000 W/m2 design basis (details: ``dlr_realtime.extreme_heat_derate``)."""
+    from .dlr_realtime import extreme_heat_derate
+    return extreme_heat_derate(c, ta_c, sun_wm2, wind_ms)

@@ -4,6 +4,7 @@ The ride-through points are configurable study settings, not a certification of 
 particular plant's connection agreement or protection settings.
 """
 from __future__ import annotations
+from gridos.nominal import nominal_frequency
 
 import math
 from dataclasses import dataclass, field
@@ -40,8 +41,9 @@ DEFAULT_LVRT = RideThroughCurve(((0.0, 0.15), (0.15, 0.15), (0.625, 0.90), (3.0,
 DEFAULT_HVRT = RideThroughCurve(((0.0, 1.20), (0.10, 1.20), (2.0, 1.10), (3.0, 1.10)), "high")
 
 
-def thd_percent(samples, sample_rate_hz: float, fundamental_hz: float = 50.0) -> float:
+def thd_percent(samples, sample_rate_hz: float, fundamental_hz: float = None) -> float:
     """Return harmonic THD as a percentage using a sinusoidal least-squares fit."""
+    fundamental_hz = nominal_frequency() if fundamental_hz is None else fundamental_hz
     x = np.asarray(samples, dtype=float)
     if (x.ndim != 1 or x.size < 4 or sample_rate_hz <= 0 or fundamental_hz <= 0
             or fundamental_hz >= sample_rate_hz / 2):

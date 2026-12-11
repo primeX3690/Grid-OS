@@ -4,6 +4,7 @@ Limits (denial-of-service guard): <= 6 areas, <= 12 units per area, <= 10 ties, 
 All numbers are checked; unknown fields are rejected.
 """
 from __future__ import annotations
+from gridos.nominal import nominal_frequency
 
 from typing import Literal
 
@@ -35,7 +36,7 @@ class UnitSpec(_M):
 
 class AreaSpec(_M):
     name: str = Field(min_length=1, max_length=32, pattern=r"^[A-Za-z0-9_.-]+$")
-    f_nom: Literal[50.0, 60.0] = 50.0
+    f_nom: Literal[50.0, 60.0] = Field(default_factory=nominal_frequency)
     load_mw: float = Field(gt=0, le=20000)
     units: list[UnitSpec] = Field(min_length=1, max_length=12)
     battery_mw: float = Field(default=0.0, ge=0, le=2000)

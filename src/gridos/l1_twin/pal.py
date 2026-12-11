@@ -255,3 +255,9 @@ class CommandGate:
                 raise CommandRejected(f"{point}: commands closer than {spec.min_interval_s}s")
         self.last[point] = (value, now)
         return Command(point, value, now)
+
+
+def load_tagmap(path: str):
+    """Declarative legacy-SCADA/EMS tag mapping (YAML/JSON) - see ``gridos.l1_twin.tagmap``."""
+    from .tagmap import TagMap
+    return TagMap.from_file(path)

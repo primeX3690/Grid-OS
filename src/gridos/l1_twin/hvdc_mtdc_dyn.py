@@ -231,3 +231,14 @@ class MTDCDynController:
             p_ac = t.ac_from_dc(p_dc) if t.in_service and n not in self.model.blocked else 0.0
             contrib[t.area] = contrib.get(t.area, 0.0) + (-p_ac if a.energized else 0.0)
         msys.hvdc_import_mw = contrib
+
+
+# ---------------------------------------------------------------- EU pack: HVDC emulated inertia (energy-bounded)
+def hvdc_inertia_emulation(rocof_hz_s: float, f0: float, s_link_mva: float, h_emul_s: float, p_margin_mw: float, c_dc_f: float = 0.0, v_dc_kv: float = 640.0,
+                           dv_allow_frac: float = 0.05, duration_s: float = 0.5) -> dict:
+    """Power an HVDC converter can contribute as emulated inertia: dP = -2 H S (df/dt)/f0, clipped to the headroom ``p_margin_mw``. Energy over ``duration_s`` must come from the
+    DC-link capacitance (or the remote AC grid via the DC-voltage controller); with ``c_dc_f`` > 0 the cap-only energy 0.5*C*(V^2 - (V(1-dv))^2) is compared."""
+    dp = float(np.clip(-2.0 * h_emul_s * s_link_mva * rocof_hz_s / f0, -p_margin_mw, p_margin_mw))
+    e_need = abs(dp) * duration_s                                            # MJ
+    e_cap = 0.5 * c_dc_f * ((v_dc_kv * 1e3) ** 2 - (v_dc_kv * 1e3 * (1 - dv_allow_frac)) ** 2) / 1e6 if c_dc_f > 0 else float("inf")
+    return {"dp_mw": dp, "energy_mj": e_need, "cap_energy_mj": e_cap, "cap_only_ok": bool(e_need <= e_cap), "saturated": bool(abs(dp) >= p_margin_mw - 1e-9)}

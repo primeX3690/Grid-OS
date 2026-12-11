@@ -1,0 +1,8 @@
+schema: 1
+id: US_NA
+region_preset: USA
+f_nom_hz: 60.0
+base_mva: 100.0
+grid_code_file: gridcodes/US-NERC-ILLUSTRATIVE.yaml
+ambient_design_c: 40.0
+note: "FERC/OpenADR 3.0 VPP; AI-datacentre ramp smoothing; wildfire HIF islanding"

@@ -235,3 +235,56 @@ def clear_transfers(net: Network, r: MarketResult, transfers: list[Transfer], n1
         out.append({"name": tr.name, "requested_mw": tr.mw, "accepted_mw": acc, "price_usd_mwh": price, "charge_usd_per_h": acc * price,
                     "reason": "" if acc >= tr.mw - 1e-9 else f"limited by {'N-1 ' if n1 else ''}transfer capability", "limiting": atc["limiting"]})
     return {"transfers": out, "final_flow": cur.flow, "congestion_rent_transfers": float(sum(o.get("charge_usd_per_h", 0.0) for o in out))}
+
+
+from dataclasses import dataclass as _dataclass  # noqa: E402
+
+
+# ---------------------------------------------------------------- EU pack: negative-price absorption by electrolysers, heat pumps and EV fleets
+@_dataclass
+class FlexLoad:
+    name: str
+    p_max_mw: float
+    e_day_max_mwh: float                 # energy the asset can usefully absorb in the horizon (tank, thermal store, fleet need)
+    value_per_mwh: float                 # what the energy is worth to the owner (H2 value, avoided gas, avoided charging cost)
+    p_min_mw: float = 0.0
+
+
+def negative_price_dispatch(price: list, assets: list, dt_h: float = 1.0, redispatch_credit: list | None = None) -> dict:
+    """Greedy-by-value dispatch: in each interval an asset runs at p_max when (value + redispatch_credit - price) > 0, i.e. at price <= 0 every asset with positive value
+    runs (and is paid to). Daily energy caps are filled in order of the best margin. ``redispatch_credit`` (EUR/MWh) is the TSO's payment for absorbing in a congested zone."""
+    T = len(price)
+    credit = [0.0] * T if redispatch_credit is None else list(redispatch_credit)
+    plan = {a.name: np.zeros(T) for a in assets}
+    margin = [(a.value_per_mwh + credit[t] - price[t], t, a) for t in range(T) for a in assets]
+    left = {a.name: a.e_day_max_mwh for a in assets}
+    for m, t, a in sorted(margin, key=lambda x: -x[0]):
+        if m <= 0:
+            break
+        e = min(a.p_max_mw * dt_h, left[a.name])
+        if e > 0:
+            plan[a.name][t] = e / dt_h
+            left[a.name] -= e
+    income = float(sum(((credit[t] - price[t]) * plan[a.name][t] * dt_h) for a in assets for t in range(T)))
+    value = float(sum(a.value_per_mwh * plan[a.name].sum() * dt_h for a in assets))
+    return {"plan_mw": plan, "energy_mwh": {k: float(v.sum() * dt_h) for k, v in plan.items()}, "market_income": income, "asset_value": value,
+            "negative_hours_used": int(sum(1 for t in range(T) if price[t] <= 0 and any(plan[a.name][t] > 0 for a in assets)))}
+
+
+# ---------------------------------------------------------------- EU pack: redispatch-aware absorption
+def redispatch_absorb(price: list, redispatch_down_mw: list, assets: list, dt_h: float = 1.0, credit_eur_mwh: float = 40.0) -> dict:
+    """When the TSO issues a down-redispatch need (MW of surplus to remove in a zone), flexible loads in that zone that absorb it earn ``credit_eur_mwh`` on top of the (possibly
+    negative) wholesale price. In an interval with a stated need, total absorption is scaled down to that need (loads never over-consume the TSO's request); without a need only
+    the wholesale price drives them. Uses ``surplus_sinks.negative_price_dispatch``; income and value are recomputed after the cap."""
+    need = np.asarray(redispatch_down_mw, float)
+    credit = [credit_eur_mwh if d > 0 else 0.0 for d in need]
+    r = negative_price_dispatch(price, assets, dt_h, credit)
+    tot = np.sum(list(r["plan_mw"].values()), axis=0)
+    scale = np.where((need > 0) & (tot > need), need / np.maximum(tot, 1e-12), 1.0)
+    r["plan_mw"] = {k: v * scale for k, v in r["plan_mw"].items()}
+    T = len(price)
+    r["energy_mwh"] = {k: float(v.sum() * dt_h) for k, v in r["plan_mw"].items()}
+    r["market_income"] = float(sum((credit[t] - price[t]) * r["plan_mw"][a.name][t] * dt_h for a in assets for t in range(T)))
+    r["asset_value"] = float(sum(a.value_per_mwh * r["plan_mw"][a.name].sum() * dt_h for a in assets))
+    r["absorbed_vs_need_mwh"] = float(np.minimum(tot * scale, np.where(need > 0, need, np.inf)).sum() * dt_h)
+    return r

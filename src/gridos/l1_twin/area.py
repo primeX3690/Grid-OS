@@ -6,6 +6,8 @@ where E_k [MW*s] is kinetic energy of online synchronous machines plus
 grid-forming battery virtual inertia plus controller-injected synthetic inertia.
 """
 from __future__ import annotations
+from gridos.nominal import nominal_frequency
+from dataclasses import field as _dc_field
 
 from dataclasses import dataclass, field
 
@@ -15,7 +17,7 @@ from .components import Battery, Generator, LoadBlock
 @dataclass
 class Area:
     name: str
-    f_nom: float = 50.0
+    f_nom: float = _dc_field(default_factory=nominal_frequency)
     load_damping: float = 1.5         # %load / %freq
     generators: list[Generator] = field(default_factory=list)
     batteries: list[Battery] = field(default_factory=list)

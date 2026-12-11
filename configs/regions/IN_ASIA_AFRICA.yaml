@@ -1,0 +1,8 @@
+schema: 1
+id: IN_ASIA_AFRICA
+region_preset: INDIA
+f_nom_hz: 50.0
+base_mva: 100.0
+grid_code_file: gridcodes/IN-IEGC-ILLUSTRATIVE.yaml
+ambient_design_c: 45.0
+note: "DTR-to-meter energy balance, DLMS tamper, VVO/CVR, DSM, offline-resilient edge"

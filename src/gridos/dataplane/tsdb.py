@@ -35,7 +35,7 @@ def swing_door_trend(rows, max_error: float = 0.0) -> list[tuple[float, float]]:
         raise ValueError("timestamps must be strictly increasing")
     if _native is not None:
         try:
-            timestamps, values = _native.swing_door_trend(
+            timestamps, values = _native.swinging_door_trend(
                 np.fromiter((point[0] for point in points), dtype=np.float64),
                 np.fromiter((point[1] for point in points), dtype=np.float64),
                 max_error,

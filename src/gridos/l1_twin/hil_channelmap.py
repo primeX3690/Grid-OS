@@ -10,6 +10,7 @@ currents), +-pi rotor angle, +-0.05 pu speed. `v_range` is the card's output ran
 `ChannelMapBridge` adapts any `HILBridge` frame (the GOSH UDP channel list) to this card.
 """
 from __future__ import annotations
+from gridos.nominal import nominal_frequency
 
 import math
 from dataclasses import dataclass, field
@@ -132,8 +133,9 @@ class DacDriver:
         return [{"channel": f"CH{c.index:02d}", "signal": c.name, "unit": c.unit, "group": c.group, "full_scale_at_+Vrange": c.full_scale, "lsb": self.lsb_eng(c.name)} for c in self.channels]
 
 
-def three_phase_instant(t: float, v_bus_pu: complex, i_line_pu: complex, kv_ll: float, i_base_a: float, f_hz: float = 50.0) -> dict[str, float]:
+def three_phase_instant(t: float, v_bus_pu: complex, i_line_pu: complex, kv_ll: float, i_base_a: float, f_hz: float = None) -> dict[str, float]:
     """Instantaneous phase voltages/currents from the positive-sequence phasors (pu) of the bus voltage and the line current at time t."""
+    f_hz = nominal_frequency() if f_hz is None else f_hz
     w = 2 * math.pi * f_hz
     vpk = abs(v_bus_pu) * kv_ll * 1e3 / math.sqrt(3) * math.sqrt(2)
     ipk = abs(i_line_pu) * i_base_a * math.sqrt(2)

@@ -8,6 +8,7 @@ and the aggregate frequency effect on a swing-equation model, (d) sizes the stor
 firming with a grid tie / diesel backup to measure availability instead of asserting it.
 """
 from __future__ import annotations
+from gridos.nominal import nominal_frequency
 
 import math
 from dataclasses import dataclass
@@ -99,10 +100,11 @@ def metrics(p: np.ndarray, dt: float = 0.01, band_hz=(0.1, 20.0), skip_s: float 
             "band_rms_mw": float(np.sqrt(2.0 * np.sum(x[band] ** 2))), "peak_to_peak_mw": float(p.max() - p.min())}
 
 
-def frequency_effect(load: np.ndarray, dt: float = 0.01, s_system_mw: float = 5000.0, h_s: float = 4.0, d_pu: float = 1.0, f0: float = 50.0,
+def frequency_effect(load: np.ndarray, dt: float = 0.01, s_system_mw: float = 5000.0, h_s: float = 4.0, d_pu: float = 1.0, f0: float = None,
                      droop: float = 0.05, tg_s: float = 5.0) -> dict:
     """Single-machine equivalent with a droop governor: 2H/f0 d(df)/dt = Pm - dP - D*df/f0 (per unit on s_system_mw), Pm following -df/(f0*R)
     through a first-order lag tg. Illustrative system (a weak 5 GW island by default), not a model of any real grid."""
+    f0 = nominal_frequency() if f0 is None else f0
     n = len(load); df = np.zeros(n); x = 0.0; pm = 0.0; dp = (load - load[0]) / s_system_mw
     for i in range(n):
         pm += dt * ((-x / f0 / droop) - pm) / tg_s
@@ -188,3 +190,23 @@ def firming_year(c: Campus, hours: int = 8760, seed: int = 0) -> dict:
 
 def nines(avail: float) -> float:
     return float("inf") if avail >= 1.0 else -math.log10(1.0 - avail)
+
+
+# ---------------------------------------------------------------- US pack: AI-cluster step-load absorption at the utility POI
+def required_storage_for_step(step_mw: float, ramp_limit_mw_s: float, margin: float = 1.2) -> dict:
+    """Minimum BESS/UPS to hold the POI ramp to ``ramp_limit_mw_s`` through a step of ``step_mw``: power = step (the buffer must carry the part of the step
+    the grid is not allowed to see at t=0), energy = step^2 / (2 * ramp) while the grid ramps linearly, times a margin."""
+    t_ramp = abs(step_mw) / ramp_limit_mw_s
+    e_mwh = step_mw ** 2 / (2.0 * ramp_limit_mw_s) / 3600.0
+    return {"power_mw": abs(step_mw) * margin, "energy_mwh": e_mwh * margin, "ramp_time_s": t_ramp}
+
+
+def absorb_gpu_step(load: np.ndarray, st: Storage, dt: float = 0.01, ramp_limit_mw_s: float = 5.0, tau_s: float = 5.0, poi_mva: float = 500.0) -> dict:
+    """Ramp-smooth a 100 MW+ GPU-cluster load with the grid-forming BESS/UPS and report what the utility POI sees, plus the
+    equivalent virtual inertia the buffer provides: H_eq = P_bess * tau / (2 * S_poi) (a first-order grid-forming buffer with time constant tau
+    behaves like a machine of that inertia towards fast load changes). Frequency-event inertia from the *system* is separate (see freq_aggregate)."""
+    r = smooth_with_storage(load, st, dt, ramp_mw_s=ramp_limit_mw_s, tau_s=tau_s)
+    g = r["grid_mw"]
+    ramp = float(np.max(np.abs(np.diff(g))) / dt) if len(g) > 1 else 0.0
+    return {**r, "poi_max_ramp_mw_s": ramp, "load_max_ramp_mw_s": float(np.max(np.abs(np.diff(load))) / dt), "h_equivalent_s": st.power_mw * tau_s / (2.0 * poi_mva),
+            "ramp_limit_met": bool(ramp <= ramp_limit_mw_s * 1.02), "storage_min_soc": float(np.min(r["soc"]))}

@@ -272,3 +272,9 @@ class AdditiveForecaster:
 
     def predict(self, hours, temp, cal: FestivalCalendar | None = None) -> np.ndarray:
         return np.exp(self._X(hours, temp, cal) @ self.w)
+
+
+def dust_front_ramp(*args, **kwargs):
+    """MENA pack: dust/sandstorm front -> GHI ramp nowcast (implementation in ``forecast_prob.dust_front_ramp``)."""
+    from .forecast_prob import dust_front_ramp as _f
+    return _f(*args, **kwargs)

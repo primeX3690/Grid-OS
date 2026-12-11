@@ -1,0 +1,27 @@
+schema: 1
+verified: false
+reference: "ILLUSTRATIVE typical values for this family of codes - NOT transcribed from a current edition. Replace with the utility's approved settings and bump version."
+code_id: GCC-50-ILLUSTRATIVE
+version: "2026.1"
+family: IEC
+f_nom_hz: 50.0
+base_mva: 100.0
+frequency:
+  normal_band_hz: [49.8, 50.2]
+  max_dev_hz: 0.5
+  ufls:
+    - {hz: 49.0, shed_pct: 10, delay_s: 0.15}
+    - {hz: 48.8, shed_pct: 10, delay_s: 0.15}
+    - {hz: 48.6, shed_pct: 10, delay_s: 0.15}
+  ofgs:
+    - {hz: 51.5, delay_s: 0.2}
+  rocof: {limit_hz_s: 1.0, window_s: 0.5}
+breaker: {operating_time_ms: 60}
+coordination_margin_s: 0.3
+fault_clearing_limit_ms: 1000
+curves:
+  IEC_NI:  {family: IEC, k: 0.14,  alpha: 0.02}
+  IEC_VI:  {family: IEC, k: 13.5,  alpha: 1.0}
+  IEC_EI:  {family: IEC, k: 80.0,  alpha: 2.0}
+  IEC_LTI: {family: IEC, k: 120.0, alpha: 1.0}
+  DT_INST: {definite_time_s: 0.05}

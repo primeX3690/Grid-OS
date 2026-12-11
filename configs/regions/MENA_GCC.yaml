@@ -1,0 +1,8 @@
+schema: 1
+id: MENA_GCC
+region_preset: GCC
+f_nom_hz: 50.0
+base_mva: 100.0
+grid_code_file: gridcodes/GCC-50-ILLUSTRATIVE.yaml
+ambient_design_c: 55.0
+note: "55 C+ derating, dust-front solar nowcast, RO load shifting, district pre-cooling"

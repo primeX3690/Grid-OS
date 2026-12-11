@@ -51,6 +51,20 @@ def dump(name: str, obj) -> bytes:
     return (json.dumps(obj, indent=None, separators=(",", ":"), sort_keys=True, default=_np) + "\n").encode()
 
 
+def approx_equal(a, b, rel: float = 1e-9, abs_tol: float = 1e-12) -> bool:
+    """Structural equality where floats may differ by libm/BLAS last-bit noise (sin/cos/atan2 and BLAS kernels depend on the CPU the code runs on);
+    ints, bools, strings, keys and list lengths must match exactly, so any real change in behaviour still fails."""
+    if isinstance(a, bool) or isinstance(b, bool):
+        return a is b
+    if isinstance(a, dict):
+        return isinstance(b, dict) and a.keys() == b.keys() and all(approx_equal(a[k], b[k], rel, abs_tol) for k in a)
+    if isinstance(a, list):
+        return isinstance(b, list) and len(a) == len(b) and all(approx_equal(x, y, rel, abs_tol) for x, y in zip(a, b))
+    if isinstance(a, (int, float)) and isinstance(b, (int, float)):
+        return a == b or math.isclose(a, b, rel_tol=rel, abs_tol=abs_tol)
+    return a == b
+
+
 def fnum(x: float):
     """JSON cannot carry inf/nan: encode as strings the native readers understand."""
     if isinstance(x, float) and math.isinf(x):
@@ -503,7 +517,9 @@ def main() -> int:
         data = dump(name, fn())
         path = OUT / f"{name}.json"
         if a.check:
-            if not path.exists() or path.read_bytes() != data:
+            if not path.exists():
+                bad.append(name)
+            elif path.read_bytes() != data and not approx_equal(json.loads(path.read_bytes()), json.loads(data)):
                 bad.append(name)
         else:
             path.write_bytes(data)

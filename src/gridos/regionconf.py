@@ -72,7 +72,8 @@ PRESETS: dict[str, Preset] = {
     "KSA": Preset(60.0, "SA-60HZ", "KSA", _preset(dlr=1, transformer_thermal=1, desalination=1, refinery_islanding=1, datacenter_peak_shaving=1),
                   "Saudi 60 Hz regions", currency="SAR", tariff="KSA"),
 }
-ALIASES = {"US": "USA", "UNITED STATES": "USA", "EUROPE": "EU", "IN": "INDIA", "BHARAT": "INDIA", "ME": "GCC", "NP": "NEPAL", "SA": "KSA"}
+ALIASES = {"US": "USA", "UNITED STATES": "USA", "EUROPE": "EU", "IN": "INDIA", "BHARAT": "INDIA", "ME": "GCC", "NP": "NEPAL", "SA": "KSA",
+           "US_NA": "USA", "EU_ENTSOE": "EU", "MENA_GCC": "GCC", "MENA_GCC_60": "KSA", "IN_ASIA_AFRICA": "INDIA"}
 
 
 @dataclass(frozen=True)
@@ -171,12 +172,22 @@ def load_region_config(path: str | Path | None = None, region: str | None = None
         raise RegionConfigError(f"{p} not found")
     if not isinstance(raw, dict):
         raise RegionConfigError(f"{p}: top level must be a mapping")
-    allowed = {"REGION", "freq_hz", "features"}
+    allowed = {"REGION", "freq_hz", "features", "base_mva", "grid_code_file"}
     extra = set(raw) - allowed
     if extra:
         raise RegionConfigError(f"{p}: unknown keys {sorted(extra)} (allowed: {sorted(allowed)})")
     reg = region or os.environ.get("GRIDOS_REGION") or raw.get("REGION") or "INDIA"
+    _EXTRAS.clear()
+    _EXTRAS.update({k: raw[k] for k in ("base_mva", "grid_code_file") if k in raw})
     return build(reg, raw.get("features") or {}, raw.get("freq_hz"))
+
+
+_EXTRAS: dict = {}
+
+
+def region_extras() -> dict:
+    """Optional keys of the last loaded region file (base_mva, grid_code_file)."""
+    return dict(_EXTRAS)
 
 
 # ------------------------------------------------------------------ activation
@@ -195,6 +206,8 @@ def activate(cfg: RegionConfig) -> dict:
     code = GRID_CODES[cfg.grid_code]
     if code.f_nom != cfg.f_nom:
         raise RegionConfigError(f"grid code {cfg.grid_code} is {code.f_nom} Hz but the region is {cfg.f_nom} Hz")
+    from . import nominal
+    nominal.set_active(cfg.f_nom, float(region_extras().get("base_mva", nominal.DEFAULT_BASE_MVA)))
     loaded, timing = [], {}
     for f in cfg.enabled:
         for m in FEATURES[f][0]:

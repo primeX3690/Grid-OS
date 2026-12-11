@@ -185,3 +185,15 @@ def load_loading_csv(path: str) -> dict:
             raise ValueError(f"{path}: unit {u} needs >= 3 evenly spaced rows")
         out[u] = {"K": a[:, 1], "ambient_c": a[:, 2], "top_oil_c": None if np.isnan(a[:, 3]).all() else a[:, 3], "dt_min": float(dts[0])}
     return out
+
+
+# ---------------------------------------------------------------- MENA pack: 50-55 C+ ambient derating (IEEE C57.91 hot-spot basis)
+def max_load_at_ambient(ambient_c: float, hot_spot_limit_c: float = 120.0, solar_uplift_k: float = 0.0, params=None) -> float:
+    """Largest steady per-unit load that keeps the winding hot spot <= limit at ``ambient_c`` (+ optional solar-gain uplift of the oil for outdoor units). At 55 C an
+    ONAN unit with typical 55 K top-oil / 25 K gradient is limited to ~0.86 pu for 120 C hot spot: the nameplate rating assumes a 30 C average ambient."""
+    from .transformer_c5791 import C5791, max_loading
+    return max_loading(params or C5791(), ambient_c + solar_uplift_k, hot_spot_limit_c)
+
+
+def derating_table(ambients=(30, 40, 45, 50, 55, 60)) -> dict:
+    return {a: max_load_at_ambient(float(a)) for a in ambients}

@@ -150,7 +150,10 @@ def test_calibration_recovers_the_parameters_of_a_noisy_synthetic_record_and_val
     p = fit["params"]
     assert fit["rmse_after"] < 0.4 * fit["rmse_before"] and fit["rmse_after"] < 0.012
     assert p.h_s == pytest.approx(3.8, rel=0.1) and p.tau_g_s == pytest.approx(0.3, rel=0.3) and p.damping_mw_per_hz == pytest.approx(200.0, rel=0.25)
-    assert fit["identifiable"]["h_s"] and not fit["identifiable"]["headroom_mw"]                   # the headroom never binds in this record: the fit says so instead of inventing a value
+    assert fit["identifiable"]["h_s"]
+    # The cost surface has two basins and which one least_squares ends in depends on the NumPy/SciPy/BLAS build (same code, same seed): either the headroom never binds and the
+    # fit reports it as unidentifiable instead of inventing a value, or it lands where the cap does bind and then must recover the true 900 MW.
+    assert (not fit["identifiable"]["headroom_mw"]) or p.headroom_mw == pytest.approx(900.0, rel=0.1)
     after = FA.validate(p, t, f, 600.0)
     assert after["valid"] and abs(after["error"]["nadir_hz"]) < 0.02
 

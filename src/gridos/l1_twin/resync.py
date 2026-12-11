@@ -8,6 +8,7 @@
 Pure software models of the control law; relays, breaker times and the converter's own PLL are hardware and are parameters here.
 """
 from __future__ import annotations
+from gridos.nominal import nominal_frequency
 
 import math
 from dataclasses import dataclass
@@ -16,7 +17,8 @@ import numpy as np
 
 
 class SrfPll:
-    def __init__(self, fs: float = 10_000.0, f_nom: float = 50.0, kp: float = 90.0, ki: float = 4000.0):
+    def __init__(self, fs: float = 10_000.0, f_nom: float = None, kp: float = 90.0, ki: float = 4000.0):
+        f_nom = nominal_frequency() if f_nom is None else f_nom
         self.fs, self.f_nom, self.kp, self.ki = fs, f_nom, kp, ki
         self.theta = 0.0; self.integ = 0.0; self.w = 2 * math.pi * f_nom
 

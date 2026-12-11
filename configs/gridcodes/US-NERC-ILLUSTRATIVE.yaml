@@ -1,0 +1,26 @@
+schema: 1
+verified: false
+reference: "ILLUSTRATIVE typical values for this family of codes - NOT transcribed from a current edition. Replace with the utility's approved settings and bump version."
+code_id: US-NERC-ILLUSTRATIVE
+version: "2026.1"
+family: IEEE
+f_nom_hz: 60.0
+base_mva: 100.0
+frequency:
+  normal_band_hz: [59.95, 60.05]
+  max_dev_hz: 0.5
+  ufls:
+    - {hz: 59.3, shed_pct: 5, delay_s: 0.15}
+    - {hz: 58.9, shed_pct: 10, delay_s: 0.15}
+    - {hz: 58.5, shed_pct: 10, delay_s: 0.15}
+  ofgs:
+    - {hz: 61.8, delay_s: 0.2}
+  rocof: {limit_hz_s: 1.0, window_s: 0.5}
+breaker: {operating_time_ms: 50}
+coordination_margin_s: 0.3
+fault_clearing_limit_ms: 500
+curves:
+  IEEE_MI: {family: IEEE, A: 0.0515, B: 0.114,  p: 0.02}
+  IEEE_VI: {family: IEEE, A: 19.61,  B: 0.491,  p: 2.0}
+  IEEE_EI: {family: IEEE, A: 28.2,   B: 0.1217, p: 2.0}
+  DT_INST: {definite_time_s: 0.05}

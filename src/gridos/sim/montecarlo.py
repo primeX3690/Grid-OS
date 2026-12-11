@@ -13,6 +13,8 @@ Outputs are distributions (p50/p95/p99/worst) and the probability of crossing th
 disturbance sizes are inputs.
 """
 from __future__ import annotations
+from gridos.nominal import nominal_frequency
+from dataclasses import field as _dc_field
 
 from dataclasses import dataclass, replace
 
@@ -24,7 +26,7 @@ class MCConfig:
     n: int = 200
     t_end_s: float = 600.0
     dt: float = 0.1
-    f_nom: float = 50.0
+    f_nom: float = _dc_field(default_factory=nominal_frequency)
     h_s: float = 3.5                 # system inertia constant on system base (low = high inverter share)
     droop: float = 0.05
     tau_g_s: float = 6.0

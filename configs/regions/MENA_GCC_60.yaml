@@ -1,0 +1,8 @@
+schema: 1
+id: MENA_GCC_60
+region_preset: KSA
+f_nom_hz: 60.0
+base_mva: 100.0
+grid_code_file: gridcodes/KSA-60-ILLUSTRATIVE.yaml
+ambient_design_c: 55.0
+note: "as MENA_GCC on a 60 Hz system (Saudi Western/Southern areas)"

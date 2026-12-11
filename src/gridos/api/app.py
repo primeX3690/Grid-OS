@@ -28,6 +28,13 @@ app.include_router(_v2.router)
 from . import ledger_api as _ledger
 app.include_router(_ledger.router)
 _v2.bootstrap_admin()
+from gridos.licensing import LicenseManager as _LM  # noqa: E402
+from .license_gate import install as _install_license  # noqa: E402
+from . import modules_api as _modules  # noqa: E402
+
+LICENSE = _LM.from_env()
+app.include_router(_modules.router)
+_install_license(app, LICENSE)             # 403 LicenseScopeError for routes of unlicensed modules; GET /api/license for the UI
 
 _OPEN = ("/", "/health", "/api/v2/login", "/docs", "/openapi.json", "/redoc")
 

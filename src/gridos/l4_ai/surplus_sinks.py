@@ -103,3 +103,5 @@ def plan_around_baseload(baseload_mw: float, demand_mw: list[float], sinks: list
         r = alloc.step(max(baseload_mw - dem, 0.0), step_s)
         rows.append(r["curtailed_mw"]); worst = max(worst, r["curtailed_mw"])
     return {"curtailed_trace_mw": rows, "worst_unabsorbed_mw": worst, "command_to_reactor": None}
+
+from gridos.l3_packets.market import FlexLoad, negative_price_dispatch  # noqa: E402,F401  (EU pack: defined in the market layer, re-exported here)

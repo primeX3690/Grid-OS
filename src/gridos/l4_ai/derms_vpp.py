@@ -123,3 +123,103 @@ def dispatch(assets: list[Asset], request_kw: float, dt_h: float, now_s: float, 
             a.p_now_kw = max(0.0, a.p_now_kw - p)
     delivered = sum(sp.values())
     return {"requested_kw": request_kw, "delivered_kw": delivered, "shortfall_kw": request_kw - delivered, "setpoints_kw": sp}
+
+
+# ---------------------------------------------------------------- US pack: FERC Order 2222 aggregation + OpenADR 3.0 events
+import json as _json
+from dataclasses import dataclass as _dc, field as _field
+
+FERC2222_MIN_AGGREGATION_KW = 100.0           # Order 2222: RTO/ISO may not set the minimum aggregation size above 100 kW
+
+
+@_dc
+class AggregationRegistration:
+    """A DER aggregator's registration with an RTO/ISO. ``nodes`` maps asset name -> pricing node/zone (aggregations are limited to one node or
+    zone, as defined by the ISO's market rules); ``utility`` maps asset -> distribution utility for the coordination/review process."""
+    aggregator: str
+    iso: str
+    assets: list
+    nodes: dict
+    utility: dict = _field(default_factory=dict)
+    service: str = "energy"
+    allow_multi_node: bool = False
+
+
+def validate_registration(reg: AggregationRegistration, existing: list | None = None) -> dict:
+    """Checks that can be automated; the utility review, telemetry and metering requirements stay with the ISO tariff. Returns {ok, issues}."""
+    issues = []
+    cap = sum(max(a.p_inj_max, a.p_abs_max) for a in reg.assets)
+    if cap < FERC2222_MIN_AGGREGATION_KW:
+        issues.append(f"aggregate capacity {cap:.0f} kW is below the {FERC2222_MIN_AGGREGATION_KW:.0f} kW minimum")
+    missing = [a.name for a in reg.assets if a.name not in reg.nodes]
+    if missing:
+        issues.append(f"no pricing node for: {', '.join(missing)}")
+    if len({reg.nodes[a.name] for a in reg.assets if a.name in reg.nodes}) > 1 and not reg.allow_multi_node:
+        issues.append("assets span several pricing nodes/zones; this ISO requires a single node or zone")
+    if len({a.name for a in reg.assets}) != len(reg.assets):
+        issues.append("duplicate asset in registration")
+    if reg.service != "energy" and not reg.service:
+        issues.append("service not specified")
+    taken = {(r.service, a.name): r.aggregator for r in (existing or []) for a in r.assets}
+    for a in reg.assets:
+        other = taken.get((reg.service, a.name))
+        if other and other != reg.aggregator:
+            issues.append(f"{a.name} is already registered by {other} for {reg.service} (double counting)")
+    no_util = [a.name for a in reg.assets if a.name not in reg.utility]
+    if no_util:
+        issues.append(f"distribution utility unknown for: {', '.join(no_util)} (needed for the coordination review)")
+    return {"ok": not issues, "issues": issues, "capacity_kw": cap}
+
+
+def wholesale_bid(assets: list, dt_h: float, now_s: float, price_steps: tuple = (20.0, 50.0, 120.0)) -> list:
+    """Offer curve [(price, cumulative_kw)] from the aggregate flexible envelope: assets are offered in merit order of their marginal cost."""
+    items = sorted(((a.cost, envelope(a, dt_h, now_s)[1]) for a in assets), key=lambda x: x[0])
+    out, cum = [], 0.0
+    for c, up in items:
+        cum += max(up, 0.0)
+        out.append((float(c), float(cum)))
+    return out
+
+
+OPENADR3_PAYLOADS = {"SIMPLE", "PRICE", "LOAD_DISPATCH", "LOAD_CONTROL", "DISPATCH_SETPOINT", "CHARGE_STATE_SETPOINT", "EXPORT_PRICE", "IMPORT_PRICE"}
+
+
+def validate_openadr3_event(ev: dict) -> list:
+    """Structural validation of an OpenADR 3.0 `event` object (VTN -> VEN): programID, intervalPeriod and >=1 interval with typed payloads."""
+    e = []
+    if not isinstance(ev, dict):
+        return ["event is not an object"]
+    for k in ("programID", "intervals"):
+        if k not in ev:
+            e.append(f"missing {k}")
+    ivs = ev.get("intervals", [])
+    if not isinstance(ivs, list) or not ivs:
+        e.append("intervals must be a non-empty list")
+        return e
+    for i, iv in enumerate(ivs):
+        pl = iv.get("payloads") if isinstance(iv, dict) else None
+        if not pl:
+            e.append(f"interval {i} has no payloads")
+            continue
+        for p in pl:
+            if p.get("type") not in OPENADR3_PAYLOADS:
+                e.append(f"interval {i}: unsupported payload type {p.get('type')!r}")
+            vals = p.get("values")
+            if not isinstance(vals, list) or not vals or not all(isinstance(v, (int, float)) and v == v for v in vals):
+                e.append(f"interval {i}: payload values must be finite numbers")
+    return e
+
+
+def openadr3_to_dispatch(ev: dict, assets: list, dt_h: float, now_s: float) -> dict:
+    """Map the first LOAD_DISPATCH / DISPATCH_SETPOINT payload (kW, + = inject, VEN convention here) to a dispatch of the aggregate; invalid events are refused."""
+    errs = validate_openadr3_event(ev)
+    if errs:
+        return {"accepted": False, "errors": errs}
+    kw = next((p["values"][0] for iv in ev["intervals"] for p in iv["payloads"] if p["type"] in ("LOAD_DISPATCH", "DISPATCH_SETPOINT")), None)
+    if kw is None:
+        return {"accepted": True, "dispatch": None, "note": "no dispatch payload (informational event)"}
+    return {"accepted": True, "dispatch": dispatch(assets, float(kw), dt_h, now_s), "requested_kw": float(kw)}
+
+
+def openadr3_report(program_id: str, event_id: str, delivered_kw: float, ts_iso: str) -> dict:
+    return {"programID": program_id, "eventID": event_id, "resources": [{"resourceName": "aggregate", "intervals": [{"id": 0, "payloads": [{"type": "USAGE", "values": [float(delivered_kw)]}]}]}], "createdDateTime": ts_iso}

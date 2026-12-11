@@ -1,5 +1,6 @@
 """Simulation scenarios — each returns plain dict/arrays so they can feed tests, CLI, API and render."""
 from __future__ import annotations
+from gridos.nominal import nominal_frequency
 
 import math
 import random
@@ -23,7 +24,8 @@ from gridos.l5_intel.regions import REGIONS
 AREA_REGION = {"IN": "IN", "NP": "NP", "EU": "EU", "UAE": "ME", "KSA": "KSA"}
 
 
-def build_demo_area(name: str = "demo", f_nom: float = 50.0, renewable_heavy: bool = True) -> Area:
+def build_demo_area(name: str = "demo", f_nom: float = None, renewable_heavy: bool = True) -> Area:
+    f_nom = nominal_frequency() if f_nom is None else f_nom
     a = Area(name, f_nom=f_nom)
     a.generators = [
         Generator("hydro-1", GenKind.HYDRO, 60, p_min=10, inertia_h=3.0, droop_r=0.05, tg=4, marginal_cost=3,

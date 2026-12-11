@@ -1,3 +1,11 @@
+## Round 14 - production hardening (see docs/ADR-0002_production_hardening.md)
+- Rust core: protocol framers, IEEE 738, sparse LU, edge ring + store-and-forward, Ed25519 licence verify; Python fallbacks for all.
+- Five grid-loss engines (DLR, probabilistic forecast + BESS/H2 co-optimiser, DTR audit + tamper, C57.91 + DGA + RUL, VVO/CVR).
+- Adapters (live/sim), edge resilience, mTLS, role/dual-control actuation guard, tamper-evident audit chain.
+- Edition licensing (Ed25519), 403 LicenseScopeError, worker isolation, UI gating.
+- Regional packs US/EU/MENA/IN; dynamic 50/60 Hz (`nominal`); 100k-bus solve; MC turbulence; generic HIL; tag-mapping; declarative grid codes; coupled market; crypto suites + PKCS#11 + residency; `gridos onboard`.
+- Fixes: `tsdb` called a non-existent native name (`swing_door_trend`); `test_rust_accel` had the same typo.
+
 # Changelog
 
 ## r14 (round 13b: notes coverage, railway removed)

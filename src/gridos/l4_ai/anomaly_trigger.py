@@ -20,6 +20,8 @@ not used for triggering).  Other published "VCPI" formulas exist; this is the on
 Transformer branches (tap != 1 or phase shift) use the series impedance only: approximate (``vcpi_approx_mask``).
 """
 from __future__ import annotations
+from gridos.nominal import nominal_frequency
+from dataclasses import field as _dc_field
 
 import math
 from collections import deque
@@ -106,7 +108,7 @@ class Trigger:
 class TriggerConfig:
     rocof_window_s: float = 0.1
     rocof_df_hz: float = 0.2             # 0.2 Hz within the window == 2 Hz/s
-    f_nom: float = 50.0
+    f_nom: float = _dc_field(default_factory=nominal_frequency)
     band_hz: float = 0.5
     band_delay_s: float = 0.2
     vcpi_watch: float = 0.7

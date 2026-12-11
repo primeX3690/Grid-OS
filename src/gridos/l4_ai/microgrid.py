@@ -7,6 +7,8 @@ seamless) and ``unplanned`` (the tie opens on a fault with the import still flow
 (about a cycle). Results are for the modelled zone only.
 """
 from __future__ import annotations
+from gridos.nominal import nominal_frequency
+from dataclasses import field as _dc_field
 
 from dataclasses import dataclass
 
@@ -21,7 +23,7 @@ class Zone:
     h_s: float = 1.2                    # island inertia constant (virtual + rotating), seconds on the island base
     droop: float = 0.04                 # 4 % droop of the battery
     load_damping: float = 1.0           # pu load change per pu frequency change
-    f_nom: float = 50.0
+    f_nom: float = _dc_field(default_factory=nominal_frequency)
     ufls: tuple = ((49.2, 0.08), (48.8, 0.10), (48.4, 0.12))      # (threshold Hz, fraction of load shed), 0.2 s delay
     ufls_delay_s: float = 0.2
 

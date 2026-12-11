@@ -16,6 +16,8 @@ turbine dynamics, voltage, motor re-acceleration). Priority 0 loads (critical pr
 says so (``critical_shed_needed``) instead of shedding them.
 """
 from __future__ import annotations
+from gridos.nominal import nominal_frequency
+from dataclasses import field as _dc_field
 
 from dataclasses import dataclass
 
@@ -45,7 +47,7 @@ class Island:
     gens: list[Gen]
     loads: list[Load]
     p_import_mw: float
-    f_nom: float = 50.0
+    f_nom: float = _dc_field(default_factory=nominal_frequency)
     load_damping: float = 1.0       # pu load change per pu frequency change
     trip_hz: float = 47.5           # turbine under-frequency trip (set from the OEM curve)
     trip_hold_s: float = 0.0        # time below trip_hz before trip (0 = instantaneous, conservative)
