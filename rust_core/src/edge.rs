@@ -11,7 +11,11 @@ fn crc32(data: &[u8]) -> u32 {
     for &b in data {
         c ^= b as u32;
         for _ in 0..8 {
-            c = if c & 1 != 0 { (c >> 1) ^ 0xEDB8_8320 } else { c >> 1 };
+            c = if c & 1 != 0 {
+                (c >> 1) ^ 0xEDB8_8320
+            } else {
+                c >> 1
+            };
         }
     }
     !c
@@ -39,7 +43,15 @@ impl EdgeRing {
         if capacity == 0 {
             return Err(PyValueError::new_err("capacity must be > 0"));
         }
-        Ok(Self { cap: capacity, q: VecDeque::new(), seen: HashSet::new(), order: VecDeque::new(), seq: 0, dropped_dup: 0, evicted: 0 })
+        Ok(Self {
+            cap: capacity,
+            q: VecDeque::new(),
+            seen: HashSet::new(),
+            order: VecDeque::new(),
+            seq: 0,
+            dropped_dup: 0,
+            evicted: 0,
+        })
     }
     /// Returns the assigned sequence number, or None if it was a duplicate.
     fn push(&mut self, key: &str, ts: f64, value: f64) -> Option<u64> {
@@ -91,7 +103,12 @@ fn io(e: std::io::Error) -> PyErr {
 impl StoreForward {
     #[new]
     fn new(path: &str) -> PyResult<Self> {
-        let mut f = OpenOptions::new().read(true).append(true).create(true).open(path).map_err(io)?;
+        let mut f = OpenOptions::new()
+            .read(true)
+            .append(true)
+            .create(true)
+            .open(path)
+            .map_err(io)?;
         let mut data = Vec::new();
         f.seek(SeekFrom::Start(0)).map_err(io)?;
         f.read_to_end(&mut data).map_err(io)?;
@@ -109,8 +126,17 @@ impl StoreForward {
         if torn > 0 {
             f.set_len(o as u64).map_err(io)?;
         }
-        let acked = std::fs::read_to_string(format!("{path}.ack")).ok().and_then(|s| s.trim().parse().ok()).unwrap_or(0);
-        Ok(Self { path: path.to_string(), f, next_seq: seq + 1, acked, truncated_tail_bytes: torn })
+        let acked = std::fs::read_to_string(format!("{path}.ack"))
+            .ok()
+            .and_then(|s| s.trim().parse().ok())
+            .unwrap_or(0);
+        Ok(Self {
+            path: path.to_string(),
+            f,
+            next_seq: seq + 1,
+            acked,
+            truncated_tail_bytes: torn,
+        })
     }
     fn append(&mut self, payload: &[u8], sync: bool) -> PyResult<u64> {
         let seq = self.next_seq;

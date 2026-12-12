@@ -61,7 +61,7 @@ the area-level capacity/limit data and compare no automation with the GRID-OS ad
 real ns-3; `ExternalControlFederate` talks to any UDP process.
 
 ## v0.7 additions
-**L1**: `powerflow_sparse` (CSR Ybus, analytic sparse Jacobian, SuperLU; auto from 400 buses), `hvdc_multi` (MTDC network solve, droop, bipole), `machine` (SMIB with AVR/PSS/UEL), `cascade` (event-driven cascading model with optional guard), `iec61850` (GOOSE codec, MMS adapter), `ieee2030_5` (DER server/client), `dlms` (association layer), `zonegraph` (k-zone coupling).
+**L1**: `powerflow_sparse` (CSR Ybus, analytic sparse Jacobian, SuperLU; auto from 400 buses), `hvdc_multi` (MTDC network solve, droop, bipole), `machine` (SMIB with AVR/PSS/UEL), `cascade` (event-driven cascading model with optional guard), `iec61850` (GOOSE codec, MMS adapter), `ieee2030_5` (DER server/client: schema-validated EndDevice registration, FunctionSetAssignments, DERProgram/DERControl, EXI negotiation), `iso15118` (V2G schedules, message set, V2GTP, SECC/EVCC), `dlms` (association layer), `zonegraph` (k-zone coupling).
 **L2**: `replay` (sliding window), `dag` pruning + quorum-signed snapshots, `pki` (root -> issuing CA -> node, CRL), `batch` (Merkle signature batching). **L3**: `market` (LMPs, congestion rent, N-1-secure dispatch, transfers). **L4**: `black_start_fsm` (explicit transition system, model checking). **Sim**: `area_sweeps`, `comms_corr`, `scale_mp` (10^6 agents over workers), `latency_budget`, `fuzz`/`fuzz_targets`. **API**: `v2` + `auth` + `scenario_builder` (login/roles, WebSocket live run).
 
 ## v0.8 additions

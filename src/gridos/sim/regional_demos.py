@@ -188,4 +188,4 @@ def _ocpp201_iso15118() -> dict:
     plan = iso.ev_plan(sch, 12.0, 7200, 11000.0, np.array([4, 4, 4, 4, 1, 1, 1, 1], float), 900)
     return {"tx_profile": r_tx["status"], "tx_profile_without_transaction": r_bad["statusInfo"]["reasonCode"], "pmax_schedule_w": [(e.start_s, e.duration_s, e.p_max_w) for e in sch],
             "ev_delivered_kwh": _r(plan["delivered_kwh"], 2), "ev_shortfall_kwh": _r(plan["shortfall_kwh"], 2), "profile_valid": iso.validate_profile(plan["profile"], sch, 900)[0],
-            "note": "scheduling and sequencing logic only: no EXI, V2GTP, TLS or PKI; a certified 15118 stack is still required"}
+            "note": "scheduling, message, V2GTP and session logic (incl. V2G discharge planning); no bundled EXI codec, TLS or PKI: a certified 15118 stack is still required"}

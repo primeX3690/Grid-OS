@@ -1,4 +1,7 @@
 import xml.etree.ElementTree as ET
+from urllib import request as urlreq
+from urllib.error import HTTPError
+
 import pytest
 from gridos.l1_twin.ieee2030_5 import ACTIVE, CANCELLED, NS, SCHEDULED, SUPERSEDED, DerAdapter, DerControl, Sep2Client, Sep2Server
 
@@ -87,3 +90,150 @@ def test_control_xml_has_the_required_structure(env):
         assert c.find(f"{{{NS}}}{tag}") is not None
     base = c.find(f"{{{NS}}}DERControlBase")
     assert {x.tag.split("}")[1] for x in base} == {"opModEnergize", "opModFixedW", "opModMaxLimW", "opModTargetW"}
+
+
+# ================================================================================================= schema, registration, FSA, EXI negotiation
+import zlib
+
+from gridos.l1_twin import ieee2030_5 as S
+
+LFDI = S.lfdi_from_cert(b"--- test DER gateway certificate (DER bytes) ---")
+PIN = S.make_pin(11111)
+
+
+def test_identity_helpers_follow_the_check_digit_rule():
+    assert len(LFDI) == 40 and LFDI == LFDI.upper()
+    sfdi = S.sfdi_from_lfdi(LFDI)
+    assert sfdi // 10 == int(LFDI[:9], 16) and S.check_digit_ok(sfdi) and len(str(sfdi)) <= 12
+    assert S.make_pin(11111) == 111115 and S.check_digit_ok(PIN) and not S.check_digit_ok(PIN + 1)
+    with pytest.raises(ValueError):
+        S.sfdi_from_lfdi("XYZ")
+
+
+def test_every_served_document_validates_against_the_schema_in_order(env):
+    srv, cli, _ = env
+    srv.add_control(DerControl("C1", 1000, 60, fixed_w_pct100=-2500, ramp_tms=500))
+    cli.put_status(50.0, reading_time=1000); cli.put_settings(5_000_000, updated=1000); cli.put_availability(4_000_000, reading_time=1000)
+    cli.put_capability(5_000_000, 10_000_000)
+    for path, kind in (("/dcap", "DeviceCapability"), ("/tm", "Time"), ("/derp/0", "DERProgram"), ("/derp/0/dderc", "DefaultDERControl"),
+                       ("/edev/0", "EndDevice"), ("/fsa/0", "FunctionSetAssignments"), ("/edev/0/der/0/ders", "DERStatus"),
+                       ("/edev/0/der/0/derg", "DERSettings"), ("/edev/0/der/0/dera", "DERAvailability"), ("/edev/0/der/0/dercap", "DERCapability")):
+        S.validate(cli.get_xml(path), kind)
+    for c in cli.get_xml("/derp/0/derc").iter(f"{{{NS}}}DERControl"):
+        S.validate(c, "DERControl")
+    assert cli.get("/edev/0/der/0/derg")["setMaxW"] == {"multiplier": 3, "value": 5000}      # ActivePower: value fits Int16
+
+
+def test_validator_refuses_order_type_range_and_missing_fields():
+    good = S.encode("DERStatus", {"readingTime": 5, "stateOfChargeStatus": {"dateTime": 5, "value": 5000}})
+    S.validate(good)
+    cases = {
+        "order": b'<DERStatus xmlns="urn:ieee:std:2030.5:ns"><stateOfChargeStatus><dateTime>1</dateTime><value>1</value></stateOfChargeStatus><readingTime>1</readingTime></DERStatus>',
+        "missing": b'<DERStatus xmlns="urn:ieee:std:2030.5:ns"><stateOfChargeStatus><dateTime>1</dateTime><value>1</value></stateOfChargeStatus></DERStatus>',
+        "range": b'<DERStatus xmlns="urn:ieee:std:2030.5:ns"><readingTime>1</readingTime><stateOfChargeStatus><dateTime>1</dateTime><value>10001</value></stateOfChargeStatus></DERStatus>',
+        "unknown": b'<DERStatus xmlns="urn:ieee:std:2030.5:ns"><readingTime>1</readingTime><bogus>1</bogus></DERStatus>',
+        "type": b'<DERStatus xmlns="urn:ieee:std:2030.5:ns"><readingTime>soon</readingTime></DERStatus>',
+    }
+    for name, body in cases.items():
+        with pytest.raises(S.SchemaError):
+            S.validate(ET.fromstring(body))
+    ctl = S.encode("DERControl", DerControl("X", 1, 1, fixed_w_pct100=1).as_dict(0, set()))
+    with pytest.raises(S.SchemaError):
+        S.validate(ctl, strict=True)                                       # short mRID + primacy extension are GRID-OS profile only
+    hex_mrid = "0123456789ABCDEF0123456789ABCDEF"
+    S.validate(S.encode("DERControl", DerControl(hex_mrid, 1, 1, fixed_w_pct100=1).as_dict(0, set()), strict=True), strict=True)
+    assert S.power(40e6) == {"multiplier": 4, "value": 4000} and S.watts(S.power(-12345678)) == pytest.approx(-12345678, rel=1e-4)
+
+
+def test_end_device_registration_pin_and_function_set_assignments_end_to_end(env):
+    srv, cli, clk = env
+    fast = srv.add_program("PRG-FAST", 10, "frequency event program")
+    fsa = srv.add_fsa("FSA-VPP", [0, fast], "VPP members")
+    srv.provision(LFDI, PIN, fsa=[fsa])
+    href = cli.register(LFDI, PIN, changed_time=999)
+    assert href == "/edev/1" and srv.devices[1].lfdi == LFDI
+    assert cli.register(LFDI, PIN, changed_time=1001) == "/edev/1"                       # re-registration: same resource
+    reg = cli.get("/edev/1/rg", "Registration")
+    assert reg == {"dateTimeRegistered": 1000, "pIN": PIN}
+    srv.add_control(DerControl("BASE", 1000, 600, fixed_w_pct100=2000))                    # program 0, primacy 89
+    srv.add_control(DerControl("EVT", 1000, 300, fixed_w_pct100=-8000, program=fast))       # primacy taken from its program (10)
+    found = cli.discover()
+    assert [p["mRID"] for p in found["programs"]] == ["PRG-FAST", "PRG0"]                  # ordered by primacy
+    assert found["programs"][0]["controls"][0]["primacy"] == 10 and found["active"]["mrid"] == "EVT"
+    assert cli.respond(found["active"], S.RSP_STARTED) == 201 and srv.responses[0]["status"] == S.RSP_STARTED
+    assert srv.responses[0]["endDeviceLFDI"] == LFDI
+    assert cli.put_status(80.0, reading_time=1000) == 204 and srv.devices[1].ders["stateOfChargeStatus"] == 8000
+    assert srv.der_status == {}                                                           # the built-in device is untouched
+    ad = DerAdapter(set_max_w_mw=10.0)
+    assert ad.setpoint_mw(found["active"]) == pytest.approx(-8.0)
+    clk[0] = 1400                                                                         # the event has ended -> base control again
+    assert cli.discover()["active"]["mrid"] == "BASE"
+
+
+def test_registration_is_refused_without_provisioning_or_with_a_wrong_pin(env):
+    srv, cli, _ = env
+    with pytest.raises(S.RegistrationError):
+        cli.register(LFDI, PIN)                                                           # not provisioned -> 403
+    other = S.lfdi_from_cert(b"another device")
+    srv.provision(other, S.make_pin(22222))
+    with pytest.raises(S.RegistrationError, match="PIN"):
+        cli.register(other, PIN)                                                          # server shows a different PIN
+    ed = S.encode("EndDevice", {"lFDI": other, "sFDI": S.sfdi_from_lfdi(LFDI), "changedTime": 1})
+    assert cli._req("POST", "/edev", S.to_xml(ed))[0] == 400                               # sFDI not derived from the lFDI
+    assert cli._req("POST", "/edev", b"<EndDevice xmlns='urn:ieee:std:2030.5:ns'><sFDI>12</sFDI></EndDevice>")[0] == 400
+    with pytest.raises(ValueError):
+        srv.provision(other, 123456)                                                      # PIN check digit wrong
+
+
+class _StandInExi:
+    """NOT EXI: a zlib stand-in that exercises the negotiation path (a real codec is plugged in the same way)."""
+
+    def encode(self, xml: bytes) -> bytes:
+        return zlib.compress(xml)
+
+    def decode(self, data: bytes) -> bytes:
+        return zlib.decompress(data)
+
+
+def test_exi_media_type_is_negotiated_and_refused_without_a_codec(env):
+    srv, cli, _ = env
+    exi_cli = Sep2Client(srv.base, exi_codec=_StandInExi())
+    rq = urlreq.Request(srv.base + "/dcap", headers={"Accept": S.MEDIA_EXI})
+    with pytest.raises(HTTPError) as e:
+        urlreq.urlopen(rq, timeout=5)
+    assert e.value.code == 406                                                            # no codec on the server: refused, not guessed
+    status = S.to_xml(S.encode("DERStatus", {"readingTime": 1}))
+    assert exi_cli._req("PUT", "/edev/0/der/0/ders", status, exi=True)[0] == 415
+    srv.exi_codec = _StandInExi()
+    assert exi_cli.get_xml("/dcap", exi=True).tag == f"{{{NS}}}DeviceCapability"
+    assert exi_cli._req("PUT", "/edev/0/der/0/ders", status, exi=True)[0] == 204 and srv.der_status["readingTime"] == 1
+    assert exi_cli._req("PUT", "/edev/0/der/0/ders", b"not deflate", exi=False)[0] == 400
+
+
+def test_strict_server_serves_the_published_shape():
+    hex_mrid = "00112233445566778899AABBCCDDEEFF"
+    srv = Sep2Server(clock=lambda: 1000, strict=True).start()
+    try:
+        srv.add_control(DerControl(hex_mrid, 900, 600, fixed_w_pct100=-1000))
+        cli = Sep2Client(srv.base)
+        c = cli.get_xml("/derp/0/derc").find(f"{{{NS}}}DERControl")
+        S.validate(c, "DERControl", strict=True)
+        assert c.find(f"{{{NS}}}primacy") is None
+        assert cli.discover()["active"]["primacy"] == 89                                  # primacy comes from the DERProgram
+    finally:
+        srv.stop()
+
+
+def test_hostile_bodies_never_crash_the_server(env):
+    srv, cli, _ = env
+    bodies = [b"", b"\x00\xff", b"<EndDevice xmlns='urn:ieee:std:2030.5:ns'><lFDI>AB</lFDI><sFDI>0</sFDI><changedTime>1</changedTime></EndDevice>",
+              b"<Response xmlns='urn:ieee:std:2030.5:ns'><endDeviceLFDI>00</endDeviceLFDI><subject>nope</subject></Response>",
+              b"<DERSettings xmlns='urn:ieee:std:2030.5:ns'><setGradW>1</setGradW><setMaxW><multiplier>200</multiplier><value>1</value></setMaxW>"
+              b"<updatedTime>1</updatedTime></DERSettings>", b"<!DOCTYPE x [<!ENTITY a 'b'>]><x>&a;</x>"]
+    for b in bodies:
+        for path in ("/edev", "/rsp", "/mup", "/mup/0"):
+            assert srv.post(path, b)[0] in (400, 403, 404)
+        for path in ("/edev/0/der/0/ders", "/edev/0/der/0/derg", "/edev/7/der/0/ders"):
+            assert srv.put(path, b)[0] in (400, 404)
+    for path in ("/edev/x", "/edev/99/rg", "/derp/5/derc", "/fsa/9", "/edev/0/der/0/zz"):
+        assert srv.get(path)[0] == 404

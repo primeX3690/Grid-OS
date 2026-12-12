@@ -11,7 +11,8 @@ Status: implemented (this round). Scope: the six-phase brief. This record lists 
 | Sparse direct solve for Newton-Raphson / state-estimation matrices | **Rust** (`sparse.rs`: reverse Cuthill-McKee + left-looking LU, partial pivoting) | `powerflow_sparse` uses it above 2,000 unknowns |
 | Edge ring buffer with dedup, store-and-forward journal (length+CRC32 records, torn-tail recovery) | **Rust** (`edge.rs`) | `native_bridge.EdgeRing/StoreForward`, used by `adapters/resilient.py` |
 | Ed25519 licence verification | **Rust** (`license.rs`, ed25519-dalek) | Python fallback via `cryptography` |
-| NR Jacobian assembly, state estimation, DNP3/DLMS application layers | **stay Python** this round (see section 4) | |
+| NR Jacobian assembly (J11/J12/J21/J22 straight into CSR), the whole NR inner loop, WLS state estimation (sparse H, gain matrix, LU step) | **Rust** (`nr_se.rs`; PyO3 `nr_jacobian_csr`, `nr_solve_polar`, `wls_estimate`, `wls_jacobian_csr`) | `native_bridge.nr_*/wls_*`; `powerflow_sparse` and `Estimator(backend="auto")` fall back to the scipy/NumPy path when the extension is absent; `GRIDOS_DISABLE_NATIVE=1` forces it |
+| DNP3/DLMS application layers | **stay Python** (see section 4) | |
 | Forecasting, loss detection, AC-OPF, markets, FastAPI | **Python** (as briefed) | |
 | C/C++ FFI | **not needed**: PyO3 covers every boundary; no C code was added | |
 
@@ -39,9 +40,8 @@ Python <-> Rust boundary: byte buffers are borrowed as `&[u8]`; NumPy float arra
 
 ## 4. Not done in this round (stated plainly)
 
-* Rust NR Jacobian assembly and Rust state estimation (only the linear solve is in Rust).
 * DNP3 transport/application layer, DLMS HDLC/ACSE association, C37.118 CFG-2/command frames.
-* IEEE 2030.5 (XML/TLS) and ISO 15118 (PnC/V2G); OCPP transport (only message construction/validation); SunSpec models other than 101-103 in the new decoder.
+* IEEE 2030.5 TLS transport and EXI codec, ISO 15118 EXI/TLS/PnC (the XML schema layer, registration, FunctionSetAssignments, V2GTP framing and V2G session logic exist: see docs/CHANGELOG r15); OCPP transport (only message construction/validation); SunSpec models other than 101-103 in the new decoder.
 * `ui/` hides panels per licence for the existing panels; no new React panels were built for the new engines (they are exposed through `/api/v4/*`).
 * The dataplane (`edge_filter`, `tsdb`) is not re-plumbed onto `EdgeRing/StoreForward`; `EdgeUplink` is the new path for edge-to-cloud delivery.
 * A prebuilt Rust wheel is not shipped (built for Linux here); Windows users build once with `maturin` (see `docs/PRODUCTION_GUIDE.md`). Everything runs without it.

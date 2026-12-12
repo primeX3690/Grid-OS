@@ -1,7 +1,9 @@
 """V4 layer 1: IEC 60870-5-104, Protocol Adaptation Layer, zonal twin + DER gateway."""
 import math
 import socket
+import struct
 import time
+import xml.etree.ElementTree as ET
 
 import pytest
 from hypothesis import given, settings, strategies as st
@@ -386,3 +388,174 @@ def test_der_request_goes_through_local_rules_and_the_gate():
     tw2.ders["big"] = Der("big", "d1.p", "d1.q", 1000.0)                      # a larger inverter than the gate's command limit (100 kW)
     with pytest.raises(CommandRejected, match="limits"):
         tw2.der_request("big", 500.0, 0.0, 1.0)
+
+
+# ================================================================================================= ISO 15118 (V2G smart charging) end to end
+import numpy as np
+
+from gridos.l1_twin import iso15118 as iso
+
+V2G_SCHEDULE = {1: [iso.ScheduleEntry(0, 3600, 11000.0, -7000.0), iso.ScheduleEntry(3600, 3600, 11000.0, -7000.0), iso.ScheduleEntry(7200, 3600, 11000.0, 0.0)],
+                2: [iso.ScheduleEntry(0, 10800, 3700.0, 0.0)]}
+TARIFF = np.array([3, 3, 3, 3, 12, 12, 12, 12, 2, 2, 2, 2], float)            # per kWh, 15-min steps: evening peak in hour 2
+
+
+def _secc(clock, max_d=7000.0, schedules=None):
+    return iso.Secc("IN*GOS*E0001", schedules or V2G_SCHEDULE, evse_max_charge_w=11000.0, evse_max_discharge_w=max_d, clock=clock)
+
+
+def _ev(**kw):
+    a = dict(capacity_wh=60000.0, soc_pct=60.0, target_soc_pct=80.0, min_soc_pct=30.0, depart_s=10800, max_charge_w=11000.0, max_discharge_w=7000.0,
+             tariff=TARIFF)
+    a.update(kw)
+    return iso.Evcc(**a)
+
+
+def test_v2gtp_header_is_byte_exact_and_validated():
+    f = iso.v2gtp_frame(b"\x80\x01", iso.PT_EXI)
+    assert f == bytes([0x01, 0xFE, 0x80, 0x01, 0, 0, 0, 2, 0x80, 0x01])
+    assert iso.v2gtp_parse(f) == (iso.PT_EXI, b"\x80\x01", 10) and iso.v2gtp_parse(f[:9]) is None and iso.v2gtp_parse(f[:3]) is None
+    for bad in (b"\x02\xfd" + f[2:], b"\x01\xff" + f[2:]):
+        with pytest.raises(iso.V2GError):
+            iso.v2gtp_parse(bad)
+    with pytest.raises(iso.V2GError):
+        iso.v2gtp_parse(struct.pack(">BBHI", 1, 0xFE, iso.PT_EXI, 10 ** 7))       # length bomb refused before any allocation
+    two = f + iso.v2gtp_frame(b"x", iso.PT_SDP_REQ)
+    first = iso.v2gtp_parse(two)
+    assert iso.v2gtp_parse(two[first[2]:])[:2] == (iso.PT_SDP_REQ, b"x")
+
+
+def test_physical_values_and_message_xml_roundtrip_in_the_iso_namespaces():
+    assert iso.PhysicalValue.of(11000.0, "W") == iso.PhysicalValue(0, "W", 11000)
+    assert iso.PhysicalValue.of(-7000.0, "W").x == -7000.0 and iso.PhysicalValue.of(60000.0, "Wh").x == 60000.0
+    assert iso.PhysicalValue.of(0.25, "A").multiplier == -3
+    for bad in ((4, "W", 1), (0, "furlong", 1), (0, "W", 40000)):
+        with pytest.raises(iso.V2GError):
+            iso.PhysicalValue(*bad)
+    body = {"ChargeProgress": "Start", "SAScheduleTupleID": 1, "ChargingProfile": iso.profile_to_body([{"start_s": 0, "power_w": 11000.0}, {"start_s": 900, "power_w": -7000.0}])}
+    msg = iso.V2GMessage("PowerDeliveryReq", "A1B2C3D4E5F60718", body)
+    xml = iso.encode_xml(msg)
+    root = ET.fromstring(xml)
+    assert root.tag == f"{{{iso.NS_DEF}}}V2G_Message" and root.find(f"{{{iso.NS_DEF}}}Body/{{{iso.NS_BODY}}}PowerDeliveryReq") is not None
+    back = iso.decode_xml(xml)
+    assert back.name == "PowerDeliveryReq" and iso.profile_from_body(back.body["ChargingProfile"]) == [{"start_s": 0, "power_w": 11000.0}, {"start_s": 900, "power_w": -7000.0}]
+    sid, sch = iso.schedule_from_body(iso.schedule_to_body(1, V2G_SCHEDULE[1]))
+    assert sid == 1 and sch == V2G_SCHEDULE[1]
+    for bad in (b"<x/>", b"garbage", iso.encode_xml(msg).replace(b"PowerDeliveryReq", b"FlyToMoonReq")):
+        with pytest.raises(iso.V2GError):
+            iso.decode_xml(bad)
+    with pytest.raises(iso.V2GError):
+        iso.encode_xml(iso.V2GMessage("PowerDeliveryReq", "XYZ", {}))
+
+
+def test_bidirectional_plan_buys_low_sells_high_and_keeps_soc_limits():
+    p = iso.bidirectional_plan(V2G_SCHEDULE[1], capacity_wh=60000.0, soc_pct=60.0, target_soc_pct=80.0, min_soc_pct=30.0, depart_s=10800,
+                               ev_max_charge_w=11000.0, ev_max_discharge_w=7000.0, tariff=TARIFF)
+    pw = [e["power_w"] for e in p["profile"]]
+    assert all(x == pytest.approx(-7000.0) for x in pw[4:8])                       # full discharge in the expensive hour
+    assert min(p["soc_pct"]) >= 30.0 - 1e-6 and max(p["soc_pct"]) <= 100.0 + 1e-6 and p["soc_pct"][-1] == pytest.approx(80.0, abs=1e-6)
+    assert p["shortfall_kwh"] == 0.0 and p["discharged_kwh"] == pytest.approx(7.0)
+    assert iso.validate_bidirectional_profile(p["profile"], V2G_SCHEDULE[1], 11000.0, 7000.0)[0]
+    flat = iso.bidirectional_plan(V2G_SCHEDULE[1], capacity_wh=60000.0, soc_pct=60.0, target_soc_pct=80.0, min_soc_pct=30.0, depart_s=10800,
+                                  ev_max_charge_w=11000.0, ev_max_discharge_w=7000.0, tariff=np.full(12, 5.0), degradation_per_kwh=0.5)
+    assert flat["discharged_kwh"] == 0.0                                           # no spread -> no cycling of the battery
+    hungry = iso.bidirectional_plan(V2G_SCHEDULE[2], capacity_wh=60000.0, soc_pct=20.0, target_soc_pct=100.0, min_soc_pct=20.0, depart_s=10800,
+                                    ev_max_charge_w=11000.0, ev_max_discharge_w=7000.0, tariff=TARIFF)
+    assert hungry["discharged_kwh"] == 0.0 and hungry["shortfall_kwh"] == pytest.approx(48.0 - 3.7 * 3 * 0.92, rel=1e-6)   # reported, not hidden
+    assert not iso.validate_bidirectional_profile([{"start_s": 7200, "power_w": -100.0}], V2G_SCHEDULE[1])[0]   # no discharge allowed there
+    assert not iso.validate_bidirectional_profile([{"start_s": 0, "power_w": -8000.0}], V2G_SCHEDULE[1])[0]
+    assert not iso.validate_bidirectional_profile([{"start_s": 0, "power_w": -6000.0}], V2G_SCHEDULE[1], None, 5000.0)[0]
+    with pytest.raises(ValueError):
+        iso.bidirectional_plan(V2G_SCHEDULE[1], capacity_wh=6e4, soc_pct=10.0, target_soc_pct=80.0, min_soc_pct=30.0, depart_s=10800,
+                               ev_max_charge_w=1.0, ev_max_discharge_w=1.0)       # already below its own minimum SoC
+
+
+def test_ocpp_discharge_limit_becomes_the_schedule_lower_bound():
+    comp = {"chargingRateUnit": "W", "duration": 3600, "chargingSchedulePeriod": [{"startPeriod": 0, "limit": 11000.0, "dischargeLimit": 5000.0},
+                                                                                  {"startPeriod": 1800, "limit": 7000.0}]}
+    assert iso.schedule_from_ocpp(comp) == [iso.ScheduleEntry(0, 1800, 11000.0, -5000.0), iso.ScheduleEntry(1800, 1800, 7000.0, 0.0)]
+
+
+def test_full_v2g_session_over_tcp_with_metering_of_charge_and_discharge():
+    clk = [0.0]
+    secc = _secc(lambda: clk[0])
+    srv = iso.SeccTcpServer(secc).start()
+    send = iso.tcp_transport("127.0.0.1", srv.port)
+    try:
+        def tick(i):
+            clk[0] += 2700.0                                               # status polls every 45 min of simulated time
+        out = _ev().run(send, status_polls=4, between=tick)
+    finally:
+        send.close(); srv.stop()
+    assert out["bidirectional"] and out["tuple_id"] == 1
+    assert [m for m, _ in out["trace"]] == ["SessionSetup", "ServiceDiscovery", "PaymentServiceSelection", "Authorization", "ChargeParameterDiscovery",
+                                            "PowerDelivery", "ChargingStatus", "ChargingStatus", "ChargingStatus", "ChargingStatus", "PowerDelivery", "SessionStop"]
+    prof = out["plan"]["profile"]
+
+    def energy(t1):                                                       # what the profile says should have flowed by t1 (Wh)
+        return sum(e["power_w"] * max(0.0, min(t1, e["start_s"] + 900) - e["start_s"]) / 3600.0 for e in prof)
+    assert out["meter_wh"] == [round(energy(t)) for t in (0.0, 2700.0, 5400.0, 8100.0)]
+    assert secc.discharged_wh == pytest.approx(7000.0) and secc.session is None and not srv.errors
+
+
+def test_charger_enforces_sequence_session_and_profile_rules():
+    clk = [0.0]
+    secc = _secc(lambda: clk[0])
+    send = iso.loopback(secc)
+    sid = "00" * 8
+    r = send(iso.V2GMessage("ChargeParameterDiscoveryReq", sid, {}))
+    assert r.body["ResponseCode"] == "FAILED_UnknownSession"
+    sid = send(iso.V2GMessage("SessionSetupReq", sid, {"EVCCID": "0A"})).session_id
+    assert send(iso.V2GMessage("PowerDeliveryReq", sid, {"ChargeProgress": "Start"})).body["ResponseCode"] == "FAILED_SequenceError"
+    assert secc.session is None                                            # a sequence error ends the session
+    ev = _ev()
+    for name, body in (("SessionSetup", {"EVCCID": "0A"}), ("ServiceDiscovery", {}), ("PaymentServiceSelection", {"SelectedPaymentOption": "ExternalPayment"}),
+                       ("Authorization", {})):
+        sid = send(iso.V2GMessage(name + "Req", sid, body)).session_id
+    cpd = send(iso.V2GMessage("ChargeParameterDiscoveryReq", sid, {"RequestedEnergyTransferMode": "AC_BPT", "AC_EVBidirectionalParameter": ev.parameters(True)}))
+    assert cpd.body["ResponseCode"] == "OK" and len(cpd.body["SAScheduleList"]["SAScheduleTuple"]) == 2
+    too_much = iso.profile_to_body([{"start_s": 7200, "power_w": -3000.0}])          # discharge where the grid forbids it
+    r = send(iso.V2GMessage("PowerDeliveryReq", sid, {"ChargeProgress": "Start", "SAScheduleTupleID": 1, "ChargingProfile": too_much}))
+    assert r.body["ResponseCode"] == "FAILED_ChargingProfileInvalid"
+    r = send(iso.V2GMessage("PowerDeliveryReq", sid, {"ChargeProgress": "Start", "SAScheduleTupleID": 9, "ChargingProfile": too_much}))
+    assert r.body["ResponseCode"] == "FAILED_TariffSelectionInvalid"
+    ok = iso.profile_to_body([{"start_s": 0, "power_w": -7000.0}])
+    assert send(iso.V2GMessage("PowerDeliveryReq", sid, {"ChargeProgress": "Start", "SAScheduleTupleID": 1, "ChargingProfile": ok})).body["ResponseCode"] == "OK"
+    clk[0] = 1800.0
+    st = send(iso.V2GMessage("ChargingStatusReq", sid, {}))
+    assert st.body["MeterInfo"]["MeterReading"] == -3500 and st.body["TargetPower"].x == -7000.0
+    assert send(iso.V2GMessage("PowerDeliveryReq", sid, {"ChargeProgress": "Renegotiate"})).body["ResponseCode"] == "OK"
+    assert send(iso.V2GMessage("ChargeParameterDiscoveryReq", sid, {"RequestedEnergyTransferMode": "AC_BPT",
+                                                                     "AC_EVBidirectionalParameter": ev.parameters(True)})).body["ResponseCode"] == "OK"
+
+
+def test_charge_only_charger_never_offers_or_accepts_discharge():
+    clk = [0.0]
+    secc = _secc(lambda: clk[0], max_d=0.0)
+    out = _ev().run(iso.loopback(secc), status_polls=1)
+    assert not out["bidirectional"] and all(e["power_w"] >= 0 for e in out["plan"]["profile"])
+    assert secc.mode == "AC_three_phase_core" and secc.discharged_wh == 0.0
+    bad = _secc(lambda: 0.0, max_d=0.0)
+    send = iso.loopback(bad)
+    sid = "00" * 8
+    for name, body in (("SessionSetup", {}), ("ServiceDiscovery", {}), ("PaymentServiceSelection", {"SelectedPaymentOption": "ExternalPayment"}), ("Authorization", {})):
+        sid = send(iso.V2GMessage(name + "Req", sid, body)).session_id
+    r = send(iso.V2GMessage("ChargeParameterDiscoveryReq", sid, {"RequestedEnergyTransferMode": "AC_BPT", "AC_EVBidirectionalParameter": _ev().parameters(True)}))
+    assert r.body["ResponseCode"] == "FAILED_WrongEnergyTransferMode"
+
+
+def test_secc_tcp_server_survives_garbage_frames():
+    secc = _secc(lambda: 0.0)
+    srv = iso.SeccTcpServer(secc).start()
+    try:
+        for junk in (b"\x00" * 8, iso.v2gtp_frame(b"<notxml", iso.PT_XML_SIM), iso.v2gtp_frame(b"x", iso.PT_EXI)):
+            with socket.create_connection(("127.0.0.1", srv.port), timeout=5) as s:
+                s.sendall(junk)
+                s.settimeout(2.0)
+                assert s.recv(100) == b""                                      # connection dropped, no reply
+        send = iso.tcp_transport("127.0.0.1", srv.port)
+        assert send(iso.V2GMessage("SessionSetupReq", "00" * 8, {"EVCCID": "0A"})).body["ResponseCode"] == "OK_NewSessionEstablished"
+        send.close()
+        assert len(srv.errors) == 3
+    finally:
+        srv.stop()

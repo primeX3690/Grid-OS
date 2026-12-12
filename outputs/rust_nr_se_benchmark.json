@@ -1,0 +1,52 @@
+{
+  "environment": {
+    "python": "3.12.3",
+    "platform": "Linux-6.18.44-fc-v1607-x86_64-with-glibc2.39"
+  },
+  "results": {
+    "nr_2000_buses": {
+      "jacobian_rust_s": 0.0005815370000163966,
+      "jacobian_python_s": 0.004095728999914172,
+      "jacobian_max_diff": 0.0,
+      "full_power_flow_rust_s": 0.03045780200000081,
+      "full_power_flow_python_s": 0.043012925999960316,
+      "voltage_max_diff": 1.1008555178548818e-14
+    },
+    "nr_20000_buses": {
+      "jacobian_rust_s": 0.0059156610000172805,
+      "jacobian_python_s": 0.018284042000004774,
+      "jacobian_max_diff": 0.0,
+      "full_power_flow_rust_s": 0.4291297920000261,
+      "full_power_flow_python_s": 0.4961117389999572,
+      "voltage_max_diff": 4.443857668733383e-12
+    },
+    "nr_100000_buses": {
+      "jacobian_rust_s": 0.04602602399995703,
+      "jacobian_python_s": 0.0927289330001031,
+      "jacobian_max_diff": 0.0,
+      "full_power_flow_rust_s": 3.628111514000011,
+      "full_power_flow_python_s": 3.827875457999994,
+      "voltage_max_diff": 2.0417721453483142e-11
+    },
+    "wls_300_buses": {
+      "measurements": 2452,
+      "rust_s": 0.02480567999998584,
+      "python_s": 1.9052550319999,
+      "speedup": 76.80720834909535,
+      "state_max_diff": 4.518280359883027e-16
+    },
+    "wls_1000_buses": {
+      "measurements": 8196,
+      "rust_s": 0.07443126900000152,
+      "python_s": 52.338460725999994,
+      "speedup": 703.1784010830035,
+      "state_max_diff": 4.592670164656331e-16
+    },
+    "wls_20000_buses": {
+      "measurements": 163996,
+      "rust_s": 1.4921315670000013,
+      "python_s": "not run (dense n x n path)"
+    }
+  },
+  "note": "Full power flow time is dominated by the sparse LU (SuperLU in the Python path, rust_core/sparse.rs in the Rust path); the Rust gain there is the Jacobian assembly and per-iteration overhead, not a faster factorisation."
+}

@@ -337,15 +337,17 @@ def test_batching_cuts_signature_work_and_verification_time():
     indiv = [Tx.create(a, [DagLedger.GENESIS], "telemetry", {"i": i}, float(i)) for i in range(n)]
     sign_ind = time.perf_counter() - t0
     t0 = time.perf_counter(); sigs = seal_batch(a, bodies); sign_b = time.perf_counter() - t0
-    l1 = DagLedger(); l1.register(a); l2 = DagLedger(); l2.register(a)
-    t0 = time.perf_counter()
-    for t in indiv:
-        l1.add(t)
-    ver_ind = time.perf_counter() - t0
     batched = [_mk(a, i, s) for i, s in enumerate(sigs)]
-    t0 = time.perf_counter()
-    for t in batched:
-        l2.add(t)
-    ver_b = time.perf_counter() - t0
-    assert l1.stats["sigs_verified"] == n and l2.stats["sigs_verified"] == 1
+    ver_ind = ver_b = float("inf")
+    for _ in range(3):                    # best of 3: one scheduler hiccup on a shared CI runner must not flip a timing comparison
+        l1 = DagLedger(); l1.register(a); l2 = DagLedger(); l2.register(a)
+        t0 = time.perf_counter()
+        for t in indiv:
+            l1.add(t)
+        ver_ind = min(ver_ind, time.perf_counter() - t0)
+        t0 = time.perf_counter()
+        for t in batched:
+            l2.add(t)
+        ver_b = min(ver_b, time.perf_counter() - t0)
+        assert l1.stats["sigs_verified"] == n and l2.stats["sigs_verified"] == 1
     assert sign_b < sign_ind / 5 and ver_b < ver_ind

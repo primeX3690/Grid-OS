@@ -100,11 +100,12 @@ def t_dlms_server() -> Target:
 
 def t_sep2() -> Target:
     srv = Sep2Server()
-    ok = (b'<DERStatus xmlns="urn:ieee:std:2030.5:ns"><stateOfChargeStatus><value>5000</value></stateOfChargeStatus></DERStatus>', "/edev/0/der/0/ders")
+    ok = (b'<DERStatus xmlns="urn:ieee:std:2030.5:ns"><readingTime>1000</readingTime><stateOfChargeStatus><dateTime>1000</dateTime><value>5000</value></stateOfChargeStatus></DERStatus>', "/edev/0/der/0/ders")
     mup = (b'<MirrorUsagePoint xmlns="urn:ieee:std:2030.5:ns"><mRID>M1</mRID></MirrorUsagePoint>', "/mup")
 
     def fn(b: bytes):
-        srv.put("/edev/0/der/0/ders", b); srv.post("/mup", b); srv.post("/mup/0", b)
+        srv.put("/edev/0/der/0/ders", b); srv.put("/edev/0/der/0/derg", b); srv.post("/edev", b); srv.post("/rsp", b)
+        srv.post("/mup", b); srv.post("/mup/0", b)
         return None
     return Target("sep2_bodies", fn, [ok[0], mup[0], b"<a/>"], ())
 

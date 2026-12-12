@@ -5,15 +5,24 @@ angles, each with its standard deviation.  Gauss–Newton on the weighted normal
 
 Bad data: chi-square test on J(x̂) (alpha = 0.01) and largest-normalised-residual identification (|r_N| > 3), removing one measurement at a time and re-estimating.
 Observability is checked from the rank of the Jacobian; an unobservable measurement set raises instead of returning a number.
+
+Backends: with ``gridos_native`` built (``backend="auto"``), the Gauss-Newton loop — sparse H assembly, gain matrix G = HᵀWH, sparse LU step —
+runs in Rust (``native_bridge.wls_estimate``) and the largest-normalised-residual step uses the sparse H from Rust with a sparse LU of G
+(column blocks, no dense n x n). Without it, the original dense NumPy path below runs unchanged. Both give the same estimate (Gauss-Newton on
+the normal equations vs. weighted least squares via lstsq: identical fixed point; cross-checked to < 1e-9 pu on IEEE 14/118).
+An unobservable set is refused by both: matrix rank in Python, a (numerically) singular gain matrix in Rust.
 """
 from __future__ import annotations
 
+import functools
 from dataclasses import dataclass, field
 
 import numpy as np
 from scipy import stats
 
+from gridos import native_bridge as nb
 from gridos.l1_twin.powerflow import Network, build_ybus
+from gridos.l1_twin.powerflow_sparse import build_ybus_sparse
 
 KINDS = ("vm", "va", "p", "q", "pf", "qf", "pt", "qt")
 
@@ -53,29 +62,63 @@ class SEResult:
 
 
 class Estimator:
-    def __init__(self, net: Network):
+    def __init__(self, net: Network, backend: str = "auto"):
+        if backend not in ("auto", "rust", "python"):
+            raise ValueError("backend must be auto, rust or python")
         self.net = net
         self.n = net.n
-        self.Y, self.Yf, self.Yt, self.f, self.t = build_ybus(net)
+        self.Ys, self.Yfs, self.Yts, f, t = build_ybus_sparse(net)          # sparse model: always built, O(nnz)
+        self.f, self.t = np.asarray(f, dtype=int), np.asarray(t, dtype=int)
         self.m = net.branch.shape[0]
         self.ref = int(np.where(net.bus[:, 1] == 3)[0][0])
         self.nonref = np.array([i for i in range(self.n) if i != self.ref])
-        self.Cf = np.zeros((self.m, self.n)); self.Ct = np.zeros((self.m, self.n))
-        self.Cf[np.arange(self.m), self.f] = 1.0; self.Ct[np.arange(self.m), self.t] = 1.0
+        if backend == "rust" and not nb.has("wls_estimate"):
+            raise RuntimeError("backend='rust' requested but gridos_native (rust_core) is not built")
+        self._backend = backend
+
+    @property
+    def backend(self) -> str:
+        """'rust' when the native WLS kernel will run, else 'python' (decided per call, so GRIDOS_DISABLE_NATIVE is honoured)."""
+        return "python" if self._backend == "python" or not nb.has("wls_estimate") else "rust"
+
+    # dense matrices are only built for the pure-Python path (they are n x n / m x n)
+    @functools.cached_property
+    def _dense(self):
+        Y, Yf, Yt, _, _ = build_ybus(self.net)
+        Cf = np.zeros((self.m, self.n)); Ct = np.zeros((self.m, self.n))
+        Cf[np.arange(self.m), self.f] = 1.0; Ct[np.arange(self.m), self.t] = 1.0
+        return Y, Yf, Yt, Cf, Ct
+
+    Y = property(lambda self: self._dense[0])
+    Yf = property(lambda self: self._dense[1])
+    Yt = property(lambda self: self._dense[2])
+    Cf = property(lambda self: self._dense[3])
+    Ct = property(lambda self: self._dense[4])
+
+    @staticmethod
+    def _codes(meas: list[Meas]):
+        try:
+            return np.array([KINDS.index(q.kind) for q in meas], dtype=np.int64), np.array([q.idx for q in meas], dtype=np.int64)
+        except ValueError as e:
+            raise ValueError(f"unknown measurement kind (expected one of {KINDS})") from e
 
     # --- model -------------------------------------------------------------------------------------------------------------------
     def _terms(self, V):
-        Sb = V * np.conj(self.Y @ V)
-        If, It = self.Yf @ V, self.Yt @ V
+        Sb = V * np.conj(self.Ys @ V)
+        If, It = self.Yfs @ V, self.Yts @ V
         return Sb, V[self.f] * np.conj(If), V[self.t] * np.conj(It), If, It
 
     def h(self, meas: list[Meas], V) -> np.ndarray:
+        if not meas:
+            return np.empty(0)
         Sb, Sf, St, _, _ = self._terms(V)
-        out = np.empty(len(meas))
-        for k, z in enumerate(meas):
-            out[k] = {"vm": lambda: abs(V[z.idx]), "va": lambda: np.angle(V[z.idx]), "p": lambda: Sb[z.idx].real, "q": lambda: Sb[z.idx].imag,
-                      "pf": lambda: Sf[z.idx].real, "qf": lambda: Sf[z.idx].imag, "pt": lambda: St[z.idx].real, "qt": lambda: St[z.idx].imag}[z.kind]()
-        return out
+        code, idx = self._codes(meas)
+        table = np.zeros((8, len(meas)))
+        for c, src in enumerate((np.abs(V), np.angle(V), Sb.real, Sb.imag, Sf.real, Sf.imag, St.real, St.imag)):
+            sel = code == c
+            if sel.any():
+                table[c, sel] = src[idx[sel]]
+        return table[code, np.arange(len(meas))]
 
     def jac(self, meas: list[Meas], V) -> np.ndarray:
         n, m = self.n, self.m
@@ -104,8 +147,22 @@ class Estimator:
         return H[:, cols]
 
     # --- estimation --------------------------------------------------------------------------------------------------------------
+    def _sparse_jac(self, meas: list[Meas], V):
+        code, idx = self._codes(meas)
+        return nb.wls_jacobian(self.Ys, self.Yfs, self.Yts, self.f, self.t, self.ref, code, idx, V)[1]
+
     def _gn(self, meas: list[Meas], max_iter=30, tol=1e-9):
         z = np.array([q.value for q in meas]); w = 1.0 / np.array([q.sigma for q in meas]) ** 2
+        if self.backend == "rust":
+            code, idx = self._codes(meas)
+            try:
+                V, ok, it = nb.wls_estimate(self.Ys, self.Yfs, self.Yts, self.f, self.t, self.ref, code, idx, z, np.array([q.sigma for q in meas]),
+                                            max_iter, tol)
+            except ValueError as e:
+                if str(e).startswith("unobservable"):
+                    raise Unobservable(f"measurement set does not determine the state ({e})") from e
+                raise
+            return V, ok, it, z, w
         va = np.zeros(self.n); vm = np.ones(self.n)
         for it in range(1, max_iter + 1):
             V = vm * np.exp(1j * va)
@@ -136,15 +193,29 @@ class Estimator:
             if J <= thr or not remove_bad or len(removed) >= max_removals or dof <= 0:
                 return SEResult(V, ok, it, J, dof, thr, suspected or J > thr, removed, r, time.perf_counter() - t0)
             suspected = True
-            H = self.jac(meas, V)
-            Rm = np.diag(1.0 / w)
-            G = H.T @ (w[:, None] * H)
-            omega = Rm - H @ np.linalg.solve(G, H.T)
-            rn = np.abs(r) / np.sqrt(np.maximum(np.diag(omega), 1e-30))
+            rn = np.abs(r) / np.sqrt(np.maximum(self._omega_diag(meas, V, w), 1e-30))
             k = int(np.argmax(rn))
             if rn[k] < lnr_threshold:
                 return SEResult(V, ok, it, J, dof, thr, True, removed, r, time.perf_counter() - t0)
             removed.append(meas.pop(k))
+
+
+    def _omega_diag(self, meas: list[Meas], V, w: np.ndarray, block: int = 256) -> np.ndarray:
+        """diag of the residual covariance  Omega = R - H G^-1 Hᵀ  (needed for normalised residuals)."""
+        if self.backend == "rust":
+            from scipy.sparse import diags
+            from scipy.sparse.linalg import splu
+            H = self._sparse_jac(meas, V).tocsr()
+            lu = splu((H.T @ diags(w) @ H).tocsc())
+            Ht = H.T.tocsc()
+            out = np.empty(H.shape[0])
+            for a in range(0, H.shape[0], block):                       # column blocks keep memory at nx x block
+                cols = Ht[:, a:a + block].toarray()
+                out[a:a + block] = np.einsum("ij,ij->j", cols, lu.solve(cols))
+            return 1.0 / w - out
+        H = self.jac(meas, V)
+        G = H.T @ (w[:, None] * H)
+        return 1.0 / w - np.einsum("ij,ji->i", H, np.linalg.solve(G, H.T))
 
 
 def full_measurement_set(net: Network, v_true: np.ndarray, *, sigma_v=0.004, sigma_pq=0.01, sigma_flow=0.008, rng: np.random.Generator | None = None,

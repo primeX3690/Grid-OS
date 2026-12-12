@@ -4,7 +4,10 @@ Same data layout, same PFResult and the same numerics as the dense solver in pow
 1e-9 pu and against pandapower on the PEGASE 1354/2869/9241 cases). `ac_power_flow(net)` dispatches here automatically for
 networks with >= SPARSE_THRESHOLD buses.
 
-The optional PyO3 kernel attempts a Jacobi-preconditioned CSR BiCGSTAB Newton step; a residual-checked result is accepted, otherwise SuperLU solves
+With ``gridos_native`` built, the whole Newton inner loop (mismatch, sparse J11/J12/J21/J22 assembly straight into CSR, RCM+LU step, voltage
+update) runs in Rust (``native_bridge.nr_solve``); the outer PV->PQ reactive-limit loop stays here. Without the extension the loop below runs
+in Python/scipy with the same convergence test and iteration count (``NR_BACKEND`` records which one ran last).
+The optional PyO3 kernel also attempts a Jacobi-preconditioned CSR BiCGSTAB Newton step; a residual-checked result is accepted, otherwise SuperLU solves
 the step. ACOPF verification reuses this path through ``ac_power_flow`` on large cases. No n x n dense matrices are formed here.
 Not implemented here: continuation/PV-curve tracing, distributed slack, three-winding transformers (not in the MATPOWER layout).
 """
@@ -21,6 +24,7 @@ from .powerflow import (B_I, B_TYPE, BR_B, BR_R, BR_STATUS, BR_X, BS, F_BUS, G_B
 SPARSE_THRESHOLD = 400
 LU_THRESHOLD = 2000        # unknowns above which the direct Rust LU replaces BiCGSTAB
 NATIVE_SOLVE_FALLBACKS = 0
+NR_BACKEND = "python"          # backend of the most recent inner Newton loop: "rust" or "python"
 
 
 def _solve_sparse_step(jacobian, mismatch: np.ndarray) -> np.ndarray:
@@ -91,6 +95,8 @@ def _dS_dV_sparse(Y, V):
 
 def ac_power_flow_sparse(net: Network, tol: float = 1e-8, max_iter: int = 30, enforce_q_lims: bool = False,
                          v0: np.ndarray | None = None) -> PFResult:
+    global NR_BACKEND
+    from .. import native_bridge as _nb
     n = net.n
     ix = {int(b): i for i, b in enumerate(net.bus[:, B_I])}
     Y, Yf, Yt, f, t = build_ybus_sparse(net)
@@ -128,7 +134,19 @@ def ac_power_flow_sparse(net: Network, tol: float = 1e-8, max_iter: int = 30, en
         for i, q in q_override.items():
             Sspec[i] = Sspec[i].real + 1j * ((q - net.bus[i, QD]) / net.base_mva)
         ok = False
-        for it in range(max_iter + 1):
+        try:
+            native = _nb.nr_solve(Y, Sspec, V, pv, pq, tol, max_iter)
+        except RuntimeError as exc:
+            raise PowerFlowError(str(exc)) from exc
+        if native is not None:
+            NR_BACKEND = "rust"
+            V, used, ok, _ = native
+            total_iter += used
+            if not ok:
+                raise PowerFlowError(f"NR did not converge ({max_iter} iterations)")
+        else:
+            NR_BACKEND = "python"
+        for it in range(0 if native is not None else max_iter + 1):
             mis = V * np.conj(Y @ V) - Sspec
             F = np.concatenate([mis[pvpq].real, mis[pq].imag])
             if np.max(np.abs(F)) < tol:

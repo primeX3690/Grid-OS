@@ -6,7 +6,13 @@ use pyo3::prelude::*;
 
 #[derive(Clone, Copy)]
 struct Cond {
-    d: f64, r_lo: f64, r_hi: f64, t_lo: f64, t_hi: f64, eps: f64, alpha: f64,
+    d: f64,
+    r_lo: f64,
+    r_hi: f64,
+    t_lo: f64,
+    t_hi: f64,
+    eps: f64,
+    alpha: f64,
 }
 
 fn r_at(c: &Cond, tc: f64) -> f64 {
@@ -14,7 +20,15 @@ fn r_at(c: &Cond, tc: f64) -> f64 {
 }
 
 /// (q_conv, q_rad, q_solar) in W/m.
-fn terms(c: &Cond, tc: f64, ta: f64, wind: f64, angle_deg: f64, sun: f64, elev: f64) -> (f64, f64, f64) {
+fn terms(
+    c: &Cond,
+    tc: f64,
+    ta: f64,
+    wind: f64,
+    angle_deg: f64,
+    sun: f64,
+    elev: f64,
+) -> (f64, f64, f64) {
     let tf = 0.5 * (tc + ta);
     let mu = 1.458e-6 * (tf + 273.0).powf(1.5) / (tf + 383.4);
     let rho = (1.293 - 1.525e-4 * elev + 6.379e-9 * elev * elev) / (1.0 + 0.00367 * tf);
@@ -42,21 +56,67 @@ fn check(c: &Cond) -> PyResult<()> {
 /// Steady-state ampacity (A) holding the conductor at `tc`.
 #[pyfunction]
 #[pyo3(signature = (d_m, r_lo, r_hi, t_lo, t_hi, emissivity, absorptivity, tc, ta, wind_ms, wind_angle_deg, sun_wm2, elev_m=0.0))]
-pub fn ieee738_ampacity(d_m: f64, r_lo: f64, r_hi: f64, t_lo: f64, t_hi: f64, emissivity: f64, absorptivity: f64,
-                        tc: f64, ta: f64, wind_ms: f64, wind_angle_deg: f64, sun_wm2: f64, elev_m: f64) -> PyResult<f64> {
-    let c = Cond { d: d_m, r_lo, r_hi, t_lo, t_hi, eps: emissivity, alpha: absorptivity };
+pub fn ieee738_ampacity(
+    d_m: f64,
+    r_lo: f64,
+    r_hi: f64,
+    t_lo: f64,
+    t_hi: f64,
+    emissivity: f64,
+    absorptivity: f64,
+    tc: f64,
+    ta: f64,
+    wind_ms: f64,
+    wind_angle_deg: f64,
+    sun_wm2: f64,
+    elev_m: f64,
+) -> PyResult<f64> {
+    let c = Cond {
+        d: d_m,
+        r_lo,
+        r_hi,
+        t_lo,
+        t_hi,
+        eps: emissivity,
+        alpha: absorptivity,
+    };
     check(&c)?;
     let (qc, qr, qs) = terms(&c, tc, ta, wind_ms, wind_angle_deg, sun_wm2, elev_m);
     let net = qc + qr - qs;
-    Ok(if net <= 0.0 { 0.0 } else { (net / r_at(&c, tc)).sqrt() })
+    Ok(if net <= 0.0 {
+        0.0
+    } else {
+        (net / r_at(&c, tc)).sqrt()
+    })
 }
 
 /// Steady-state conductor temperature (C) carrying `i_a`, by bisection on the heat balance.
 #[pyfunction]
 #[pyo3(signature = (d_m, r_lo, r_hi, t_lo, t_hi, emissivity, absorptivity, i_a, ta, wind_ms, wind_angle_deg, sun_wm2, elev_m=0.0))]
-pub fn ieee738_conductor_temp(d_m: f64, r_lo: f64, r_hi: f64, t_lo: f64, t_hi: f64, emissivity: f64, absorptivity: f64,
-                              i_a: f64, ta: f64, wind_ms: f64, wind_angle_deg: f64, sun_wm2: f64, elev_m: f64) -> PyResult<f64> {
-    let c = Cond { d: d_m, r_lo, r_hi, t_lo, t_hi, eps: emissivity, alpha: absorptivity };
+pub fn ieee738_conductor_temp(
+    d_m: f64,
+    r_lo: f64,
+    r_hi: f64,
+    t_lo: f64,
+    t_hi: f64,
+    emissivity: f64,
+    absorptivity: f64,
+    i_a: f64,
+    ta: f64,
+    wind_ms: f64,
+    wind_angle_deg: f64,
+    sun_wm2: f64,
+    elev_m: f64,
+) -> PyResult<f64> {
+    let c = Cond {
+        d: d_m,
+        r_lo,
+        r_hi,
+        t_lo,
+        t_hi,
+        eps: emissivity,
+        alpha: absorptivity,
+    };
     check(&c)?;
     let f = |tc: f64| {
         let (qc, qr, qs) = terms(&c, tc, ta, wind_ms, wind_angle_deg, sun_wm2, elev_m);
@@ -68,7 +128,11 @@ pub fn ieee738_conductor_temp(d_m: f64, r_lo: f64, r_hi: f64, t_lo: f64, t_hi: f
     }
     for _ in 0..80 {
         let mid = 0.5 * (lo + hi);
-        if f(mid) > 0.0 { lo = mid } else { hi = mid }
+        if f(mid) > 0.0 {
+            lo = mid
+        } else {
+            hi = mid
+        }
     }
     Ok(0.5 * (lo + hi))
 }

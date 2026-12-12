@@ -20,7 +20,8 @@ BACKEND = "rust" if NATIVE_AVAILABLE and hasattr(_ext, "license_verify") else "p
 
 
 def has(name: str) -> bool:
-    return NATIVE_AVAILABLE and hasattr(_ext, name)
+    """True when the Rust kernel ``name`` is importable. ``GRIDOS_DISABLE_NATIVE=1`` forces every Python fallback (parity tests, debugging)."""
+    return NATIVE_AVAILABLE and hasattr(_ext, name) and os.environ.get("GRIDOS_DISABLE_NATIVE", "") != "1"
 
 
 # ---------------------------------------------------------------- Modbus TCP
@@ -185,6 +186,80 @@ def solve_sparse(matrix, rhs: np.ndarray) -> np.ndarray:
             pass
     from scipy.sparse.linalg import splu
     return splu(matrix.tocsc()).solve(rhs)
+
+
+# ---------------------------------------------------------------- Newton-Raphson power flow + WLS state estimation
+def _csr_args(matrix) -> tuple:
+    """scipy sparse (complex) -> (re, im, indices, indptr) in the layout ``gridos_native`` expects."""
+    m = matrix.tocsr()
+    m.sum_duplicates()
+    d = np.asarray(m.data, dtype=complex)
+    return (np.ascontiguousarray(d.real, dtype=np.float64), np.ascontiguousarray(d.imag, dtype=np.float64),
+            m.indices.astype(np.int64), m.indptr.astype(np.int64))
+
+
+def _ints(a) -> np.ndarray:
+    return np.ascontiguousarray(np.asarray(a, dtype=np.int64).ravel())
+
+
+def _real_csr(vals, cols, ptr, shape):
+    from scipy.sparse import csr_matrix
+    return csr_matrix((np.asarray(vals, dtype=float), np.asarray(cols, dtype=np.int64), np.asarray(ptr, dtype=np.int64)), shape=shape)
+
+
+def nr_jacobian(Y, V: np.ndarray, Sspec: np.ndarray, pv, pq):
+    """Sparse NR Jacobian [[J11, J12], [J21, J22]] (CSR) and mismatch F = [dP(pv+pq), dQ(pq)] at V. Rust when built, scipy otherwise."""
+    pv, pq = _ints(pv), _ints(pq)
+    V = np.asarray(V, dtype=complex); Sspec = np.asarray(Sspec, dtype=complex)
+    size = len(pv) + 2 * len(pq)
+    if has("nr_jacobian_csr"):
+        (vals, cols, ptr), F = _ext.nr_jacobian_csr(_csr_args(Y), V.real.copy(), V.imag.copy(), Sspec.real.copy(), Sspec.imag.copy(), pv, pq)
+        return _real_csr(vals, cols, ptr, (size, size)), np.asarray(F, dtype=float)
+    from scipy.sparse import bmat, diags
+    Y = Y.tocsr()
+    pvpq = np.concatenate([pv, pq])
+    Ibus = Y @ V
+    dV = diags(V); Vn = diags(V / np.abs(V))
+    dVm = (dV @ (Y @ Vn).conj() + diags(Ibus).conj() @ Vn).tocsr()
+    dVa = (1j * dV @ (diags(Ibus) - Y @ dV).conj()).tocsr()
+    J = bmat([[dVa[pvpq][:, pvpq].real, dVm[pvpq][:, pq].real], [dVa[pq][:, pvpq].imag, dVm[pq][:, pq].imag]], format="csr")
+    mis = V * np.conj(Ibus) - Sspec
+    return J, np.concatenate([mis[pvpq].real, mis[pq].imag])
+
+
+def nr_solve(Y, Sspec: np.ndarray, V0: np.ndarray, pv, pq, tol: float, max_iter: int):
+    """Whole NR inner loop in Rust -> (V, iterations, converged, max_mismatch), or ``None`` when the kernel is not built.
+
+    Raises RuntimeError on a singular Jacobian / divergence (callers map it to their own error type)."""
+    if not has("nr_solve_polar"):
+        return None
+    V0 = np.asarray(V0, dtype=complex); Sspec = np.asarray(Sspec, dtype=complex)
+    re, im, it, ok, mis = _ext.nr_solve_polar(_csr_args(Y), Sspec.real.copy(), Sspec.imag.copy(), V0.real.copy(), V0.imag.copy(),
+                                              _ints(pv), _ints(pq), float(tol), int(max_iter))
+    return np.asarray(re) + 1j * np.asarray(im), int(it), bool(ok), float(mis)
+
+
+def _se_args(Y, Yf, Yt, f, t, ref: int, kinds, idx):
+    return (_csr_args(Y), _csr_args(Yf), _csr_args(Yt), _ints(f), _ints(t), int(ref), _ints(kinds), _ints(idx))
+
+
+def wls_estimate(Y, Yf, Yt, f, t, ref: int, kinds, idx, z, sigma, max_iter: int = 30, tol: float = 1e-9):
+    """Gauss-Newton WLS in Rust -> (V, converged, iterations), or ``None`` when not built. ValueError('unobservable: ...') on a singular gain."""
+    if not has("wls_estimate"):
+        return None
+    re, im, ok, it = _ext.wls_estimate(*_se_args(Y, Yf, Yt, f, t, ref, kinds, idx), np.asarray(z, dtype=float), np.asarray(sigma, dtype=float),
+                                       int(max_iter), float(tol))
+    return np.asarray(re) + 1j * np.asarray(im), bool(ok), int(it)
+
+
+def wls_jacobian(Y, Yf, Yt, f, t, ref: int, kinds, idx, V):
+    """(h(V), sparse H) in Rust, or ``None`` when not built. H columns: [theta of non-reference buses, |V| of all buses]."""
+    if not has("wls_jacobian_csr"):
+        return None
+    V = np.asarray(V, dtype=complex)
+    h, (vals, cols, ptr) = _ext.wls_jacobian_csr(*_se_args(Y, Yf, Yt, f, t, ref, kinds, idx), V.real.copy(), V.imag.copy())
+    n = len(V)
+    return np.asarray(h, dtype=float), _real_csr(vals, cols, ptr, (len(h), 2 * n - 1))
 
 
 # ---------------------------------------------------------------- edge ring + store-and-forward

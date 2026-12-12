@@ -1,3 +1,10 @@
+## r15 - Rust NR/WLS, IEEE 2030.5 registration + FSA, ISO 15118 V2G
+- Rust (`rust_core/src/nr_se.rs`, PyO3): sparse NR Jacobian J11/J12/J21/J22 assembled directly in CSR (`nr_jacobian_csr`), the whole NR inner loop (`nr_solve_polar`), WLS state estimation with sparse H and gain matrix (`wls_estimate`, `wls_jacobian_csr`). Python fallback automatic (`native_bridge.has`), `GRIDOS_DISABLE_NATIVE=1` forces it. Jacobians identical to the scipy assembly (diff 0.0), voltages agree to < 1e-9; WLS 1000 buses 0.07 s vs 52 s dense (same state to 5e-16), 20,000 buses in 1.5 s. Full NR on 100k buses is dominated by the LU and only ~5 % faster (see `tools/benchmark_nr_se.py`).
+- `Estimator`: sparse Ybus always, dense matrices built lazily (Python path only), vectorised `h()`, bad-data step on sparse H in the Rust path; new `backend=` argument.
+- `l1_twin/ieee2030_5.py`: schema layer (SCHEMA/validate/encode/decode, strict + GRID-OS profile), EndDevice registration with LFDI/SFDI/PIN check digits, Registration, FunctionSetAssignments, one DERProgram per primacy, ActiveDERControlList, DefaultDERControl, DERCapability, DER Response POST, EXI media-type negotiation (codec pluggable, none bundled). Documents are now emitted in XSD order (DERProgram, Time, DefaultDERControl, DERStatus fixed).
+- `l1_twin/iso15118.py`: PhysicalValue, V2G_Message XML, V2GTP framing, ChargeParameterDiscovery/PowerDelivery/ChargingStatus/SessionStop, bidirectional (LP) planner, SECC and EVCC state machines, TCP transport. Fixed: invalid tariff selection left the charger in the wrong state.
+- Tests: tests/test_rust_nr_se.py (14), 8 new in tests/test_ieee2030_5.py, 8 new in tests/test_v4_l1.py; the timing assertion in tests/test_l2_hardening.py is best-of-3. CI: new `rust-core` job in native.yml.
+
 ## Round 14 - production hardening (see docs/ADR-0002_production_hardening.md)
 - Rust core: protocol framers, IEEE 738, sparse LU, edge ring + store-and-forward, Ed25519 licence verify; Python fallbacks for all.
 - Five grid-loss engines (DLR, probabilistic forecast + BESS/H2 co-optimiser, DTR audit + tamper, C57.91 + DGA + RUL, VVO/CVR).

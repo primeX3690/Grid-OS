@@ -49,9 +49,19 @@ fn rcm(n: usize, rp: &[usize], ci: &[usize]) -> Vec<usize> {
 }
 
 #[pyfunction]
-pub fn solve_csr_lu(values: Vec<f64>, cols: Vec<i64>, row_ptr: Vec<i64>, rhs: Vec<f64>) -> PyResult<Vec<f64>> {
+pub fn solve_csr_lu(
+    values: Vec<f64>,
+    cols: Vec<i64>,
+    row_ptr: Vec<i64>,
+    rhs: Vec<f64>,
+) -> PyResult<Vec<f64>> {
     let n = rhs.len();
-    if n == 0 || row_ptr.len() != n + 1 || values.len() != cols.len() || row_ptr[0] != 0 || row_ptr[n] as usize != values.len() {
+    if n == 0
+        || row_ptr.len() != n + 1
+        || values.len() != cols.len()
+        || row_ptr[0] != 0
+        || row_ptr[n] as usize != values.len()
+    {
         return Err(PyValueError::new_err("invalid CSR dimensions"));
     }
     if row_ptr.windows(2).any(|w| w[0] > w[1]) || cols.iter().any(|&c| c < 0 || c as usize >= n) {
@@ -62,14 +72,27 @@ pub fn solve_csr_lu(values: Vec<f64>, cols: Vec<i64>, row_ptr: Vec<i64>, rhs: Ve
     }
     let rp: Vec<usize> = row_ptr.iter().map(|&x| x as usize).collect();
     let ci: Vec<usize> = cols.iter().map(|&x| x as usize).collect();
-    let perm = rcm(n, &rp, &ci);
+    lu_solve(n, &rp, &ci, &values, &rhs, 1e-300).map_err(PyValueError::new_err)
+}
+
+/// Solve A x = b for a square CSR matrix (already validated). `pivot_tol` is the absolute pivot magnitude below which the
+/// matrix is declared singular (the Newton/WLS callers pass a tolerance relative to the matrix scale).
+pub fn lu_solve(
+    n: usize,
+    rp: &[usize],
+    ci: &[usize],
+    values: &[f64],
+    rhs: &[f64],
+    pivot_tol: f64,
+) -> Result<Vec<f64>, String> {
+    let perm = rcm(n, rp, ci);
     let mut inv = vec![0usize; n];
     for (k, &p) in perm.iter().enumerate() {
         inv[p] = k;
     }
     // B = A[perm][:, perm] in CSC: column j of B = column perm[j] of A with rows mapped through inv.
     let mut cnt = vec![0usize; n + 1];
-    for &c in &ci {
+    for &c in ci {
         cnt[inv[c] + 1] += 1;
     }
     for j in 0..n {
@@ -136,8 +159,8 @@ pub fn solve_csr_lu(values: Vec<f64>, cols: Vec<i64>, row_ptr: Vec<i64>, rhs: Ve
                 best = r;
             }
         }
-        if best == usize::MAX || bv < 1e-300 {
-            return Err(PyValueError::new_err("singular matrix"));
+        if best == usize::MAX || bv < pivot_tol.max(1e-300) {
+            return Err("singular matrix".to_string());
         }
         let piv = x[best];
         pinv[best] = j;
@@ -182,7 +205,7 @@ pub fn solve_csr_lu(values: Vec<f64>, cols: Vec<i64>, row_ptr: Vec<i64>, rhs: Ve
         out[perm[j]] = z[j];
     }
     if out.iter().any(|v| !v.is_finite()) {
-        return Err(PyValueError::new_err("non-finite solution"));
+        return Err("non-finite solution".to_string());
     }
     Ok(out)
 }
