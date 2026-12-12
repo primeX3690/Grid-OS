@@ -17,7 +17,7 @@ from typing import Any, Mapping
 
 from gridos.l1_twin import dnp3, iec104, iec61850
 from gridos.config import OperationMode
-from gridos.l1_twin.interlock import CommandRejected, OperationInterlock, ShadowRecommendation, SimulatedImpact
+from gridos.l1_twin.interlock import CommandRejected, OperationInterlock, ShadowActionRecommendation, ShadowRecommendation, SimulatedImpact
 
 
 class Quality(enum.Enum):

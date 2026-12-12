@@ -18,8 +18,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Literal
 
-EditionName = Literal["FACTORY_CAMPUS", "DATACENTER_TIER4", "POWER_GEN_IPP", "DISCOM_UTILITY", "ENTERPRISE_FULL"]
-CUSTOMER_EDITIONS = ("FACTORY_CAMPUS", "DATACENTER_TIER4", "POWER_GEN_IPP", "DISCOM_UTILITY", "ENTERPRISE_FULL")
+EditionName = Literal["FACTORY_CAMPUS", "DATACENTER_TIER4", "SOLAR_WIND_IPP", "POWER_GEN_IPP", "DISCOM_UTILITY", "ENTERPRISE_FULL"]
+CUSTOMER_EDITIONS = ("FACTORY_CAMPUS", "DATACENTER_TIER4", "SOLAR_WIND_IPP", "POWER_GEN_IPP", "DISCOM_UTILITY", "ENTERPRISE_FULL")
 
 
 @dataclass(frozen=True)
@@ -33,6 +33,7 @@ EDITION_PROFILES = {
     "FACTORY_CAMPUS": EditionProfile("FACTORY_CAMPUS", ("md_guard", "industrial_tariff", "mfm_opcua", "savings_report")),
     "DATACENTER_TIER4": EditionProfile("DATACENTER_TIER4", ("dc_transfer", "dc_sync", "cooling_coupling", "bacnet_bms")),
     "POWER_GEN_IPP": EditionProfile("POWER_GEN_IPP", ("cerc_dsm", "genco_ramp", "genco_bess", "genco_protocols", "sunspec")),
+    "SOLAR_WIND_IPP": EditionProfile("SOLAR_WIND_IPP", ("cerc_dsm", "renewable_ramp", "genco_bess", "sunspec", "ocpp_ev", "ieee2030_5")),
     "DISCOM_UTILITY": EditionProfile("DISCOM_UTILITY", ("atc_theft", "dtr_health", "vvo_cvr", "cascade_guard", "utility_protocols", "dlms_meter")),
     "ENTERPRISE_FULL": EditionProfile("ENTERPRISE_FULL", (), full_workbench=True),
 }

@@ -30,6 +30,8 @@ BMS_DEMO_POINTS = (
     BmsPoint("pdu.load_kw", 0, 3),
     BmsPoint("crac.supply_c", 0, 4),
     BmsPoint("dg.on_generator_supply", 3, 5),
+    BmsPoint("chiller.load_kw", 0, 6),
+    BmsPoint("crac.load_kw", 0, 7),
 )
 
 
@@ -98,6 +100,6 @@ class BacnetClient:
 
 
 def replay_bms() -> list[Sample]:
-    values = (540.0, 77.5, 511.0, 19.8, False)
+    values = (540.0, 77.5, 511.0, 19.8, False, 116.0, 54.0)
     now = time.time()
     return [Sample(p.point, v, Quality.SUBSTITUTED, now, "bacnet_replay") for p, v in zip(BMS_DEMO_POINTS, values)]

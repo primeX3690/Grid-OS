@@ -11,6 +11,7 @@ MODULES_BY_EDITION = {
     "FACTORY_CAMPUS": ("md_guard", "industrial_tariff", "mfm_opcua", "savings_report"),
     "DATACENTER_TIER4": ("dc_transfer", "dc_sync", "cooling_coupling", "bacnet_bms", "peak_shaving"),
     "POWER_GEN_IPP": ("cerc_dsm", "genco_ramp", "genco_bess", "genco_protocols", "sunspec"),
+    "SOLAR_WIND_IPP": ("cerc_dsm", "renewable_ramp", "genco_bess", "sunspec", "ocpp_ev", "ieee2030_5"),
 }
 ALL_MODULES = tuple(dict.fromkeys(m for ms in MODULES_BY_EDITION.values() for m in ms))
 MODULES_BY_EDITION["ENTERPRISE_FULL"] = ALL_MODULES
@@ -31,6 +32,7 @@ ROUTE_MODULES = (
     ("/api/v4/dg-sync", "dc_sync"), ("/api/v4/bacnet", "bacnet_bms"),
     ("/api/v4/genco/ramp", "genco_ramp"), ("/api/v4/genco/bess", "genco_bess"),
     ("/api/v4/genco/protocols", "genco_protocols"), ("/api/v4/utility/protocols", "utility_protocols"),
+    ("/api/v4/renewables/ramp", "renewable_ramp"),
     # legacy v0.x demo endpoints that belong to a module
     ("/traces/cascade", "cascade_guard"), ("/traces/guard", "cascade_guard"), ("/traces/black-start", "black_start"),
     ("/traces/hvdc", "hvdc_multiarea"), ("/traces/voltage-hvdc", "hvdc_multiarea"), ("/traces/cross-border", "curtailment_market"),

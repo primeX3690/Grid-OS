@@ -54,6 +54,14 @@ class EditionAccess:
         return {"edition": name, "full_workbench": full, "modules": sorted(modules),
                 "locked": sorted(set(ALL_MODULES) - modules)}
 
+    def allows_generator_kind(self, kind: str) -> bool:
+        state = self.manager.state()
+        return ("SOLAR_WIND_IPP" not in (state.edition, self.configured_edition)
+                or kind.upper() in ("SOLAR", "WIND", "BESS"))
+
+    def allows_module(self, module: str) -> bool:
+        return module in self.scope(self.manager.state())[1]
+
     def require(self, path: str) -> None:
         from gridos.licensing.editions import CORE, module_for_path
         from gridos.licensing.manager import LicenseScopeError

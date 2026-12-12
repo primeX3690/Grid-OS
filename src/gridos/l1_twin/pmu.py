@@ -280,22 +280,29 @@ class MemoryRegisterBank(RegisterBackend):
 
 
 class ModbusRegisterBackend(RegisterBackend):
-    def __init__(self, host: str, port: int = 502, unit: int = 1):
+    def __init__(self, host: str, port: int = 502, unit: int = 1, *, operation_mode=None):
+        from .interlock import OperationInterlock
         try:
             from pymodbus.client import ModbusTcpClient  # type: ignore
         except ImportError as e:
             raise RuntimeError("pip install gridos[field] for pymodbus") from e
         self.c, self.unit = ModbusTcpClient(host, port=port), unit
+        self._interlock = OperationInterlock.for_deployment(operation_mode)
+        # pymodbus renamed the addressing keyword in newer releases.
+        from inspect import signature
+        parameters = signature(self.c.read_holding_registers).parameters
+        self._addressing = {"device_id" if "device_id" in parameters else "slave": self.unit}
         self.c.connect()
 
     def read(self, addr: int) -> int:
-        rr = self.c.read_holding_registers(addr, count=1, slave=self.unit)
+        rr = self.c.read_holding_registers(addr, count=1, **self._addressing)
         if rr.isError():
             raise IOError(str(rr))
         return int(rr.registers[0])
 
     def write(self, addr: int, value: int) -> None:
-        r = self.c.write_register(addr, value & 0xFFFF, slave=self.unit)
+        self._interlock.check("pymodbus", "write_register", f"unit:{self.unit}/register:{addr}", value)
+        r = self.c.write_register(addr, value & 0xFFFF, **self._addressing)
         if r.isError():
             raise IOError(str(r))
 

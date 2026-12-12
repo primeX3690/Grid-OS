@@ -1,0 +1,9 @@
+{
+  "sources": [
+    {
+      "name": "Data center BMS",
+      "kind": "bacnet_replay",
+      "interval_s": 1
+    }
+  ]
+}

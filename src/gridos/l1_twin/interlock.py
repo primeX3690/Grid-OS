@@ -34,7 +34,7 @@ class SimulatedImpact:
 
 
 @dataclass(frozen=True)
-class ShadowRecommendation:
+class ShadowActionRecommendation:
     operation_mode: OperationMode
     protocol: str
     action: str
@@ -43,6 +43,9 @@ class ShadowRecommendation:
     timestamp: float
     simulated_savings_inr: float | None
     simulated_avoided_outages: float | None
+
+
+ShadowRecommendation = ShadowActionRecommendation
 
 
 class OperationBlocked(CommandRejected):
@@ -77,7 +80,8 @@ class OperationInterlock:
             savings = impact.energy_saved_kwh * impact.rate_inr_kwh + impact.demand_penalty_avoided_inr
             if impact.outage_probability_before is not None and impact.outage_probability_after is not None:
                 outages = impact.outage_probability_before - impact.outage_probability_after
-        event = ShadowRecommendation(self.operation_mode, protocol, action, point, value,
+        event = ShadowActionRecommendation(self.operation_mode, protocol, action, point, value,
                                      time.time() if ts is None else ts, savings, outages)
-        _log.warning("ShadowRecommendation %s", asdict(event), extra={"shadow_recommendation": event})
+        _log.warning("ShadowActionRecommendation %s", asdict(event),
+                     extra={"shadow_recommendation": event, "shadow_action_recommendation": event})
         raise OperationBlocked(event)

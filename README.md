@@ -13,7 +13,7 @@ L1  Hardware Abstraction & Twin    multi-area swing dynamics · AC/DC power flow
 
 ## Industrial pilot
 
-See the [industrial pilot guide](docs/INDUSTRIAL_PILOT.md) for edition selection, the read-only shadow interlock, meter and BMS adapters, and historical savings reports.
+Start a live or replay pilot on Windows with the [industrial pilot guide](docs/INDUSTRIAL_PILOT.md). The dashboard exposes the workflows licensed for Factory & Campus, Tier IV Data Center, Solar/Wind IPP, or Distribution Utility. The factory workspace runs a historical CSV or built-in sample and downloads HTML and PDF savings reports. The Python runtime and all pilot reports work without compiling Rust.
 
 ## Round 14: production hardening (r14) - see docs/ADR-0002_production_hardening.md and docs/PRODUCTION_GUIDE.md
 Rust core (protocol framers, IEEE 738, sparse LU, edge store-and-forward, Ed25519 licence check) with Python fallbacks; five grid-loss engines; live/sim adapters with mTLS, dual-control actuation and a tamper-evident audit chain;

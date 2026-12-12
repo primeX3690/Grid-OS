@@ -85,3 +85,26 @@ def ride_through(depth_pu: float, duration_s: float, source: str) -> dict:
     t = TRANSFER_TIME_S[source]
     seen = (not itic_ok(depth_pu, min(t, duration_s))) if t > 0 else False
     return {"source": source, "transfer_time_s": t, "load_sees_disturbance_s": min(t, duration_s) if seen else 0.0, "ok": not seen}
+
+
+def voltage_dips(samples_pu: list[float], sample_spacing_ms: float, threshold_pu: float = 0.9) -> list[dict]:
+    """Identify dips from timestamp-aligned RMS samples recorded by a field monitor."""
+    import math
+    if (len(samples_pu) < 2 or not math.isfinite(sample_spacing_ms) or sample_spacing_ms <= 0
+            or not 0 < threshold_pu <= 1 or any(not math.isfinite(v) or not 0 <= v <= 2 for v in samples_pu)):
+        raise ValueError("provide a valid voltage trace, sample spacing and dip threshold")
+    events = []
+    start = None
+    minimum = float("inf")
+    for i, value in enumerate([*samples_pu, threshold_pu]):
+        if value < threshold_pu:
+            start = i if start is None else start
+            minimum = min(minimum, value)
+        elif start is not None:
+            duration = (i - start) * sample_spacing_ms
+            complete = start > 0 and i < len(samples_pu)
+            events.append({"start_offset_ms": start * sample_spacing_ms, "duration_ms": duration,
+                           "minimum_voltage_pu": minimum, "complete": complete,
+                           "resolved_below_10ms": complete and duration + sample_spacing_ms < 10})
+            start, minimum = None, float("inf")
+    return events

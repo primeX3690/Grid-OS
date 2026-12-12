@@ -1,0 +1,17 @@
+{
+  "sources": [
+    {
+      "name": "Campus main meter",
+      "kind": "mfm_replay",
+      "model": "ELMEASURE_LG_PLUS_5310",
+      "interval_s": 1,
+      "base_kw": 520,
+      "demand": {
+        "contract_kva": 350,
+        "warning_fraction": 0.9,
+        "excess_inr_per_kva": 600,
+        "flexible_loads": [{"name": "Chiller-2", "kva": 45}, {"name": "ETP pump", "kva": 25}]
+      }
+    }
+  ]
+}

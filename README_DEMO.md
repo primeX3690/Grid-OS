@@ -51,3 +51,6 @@ EU: 50 Hz, curtailment optimiser, firm/non-firm connections, NIS2/GDPR checks. `
 ## Before the session (checklist)
 `python -m gridos.demo` once at home -> 100 % PASS; `python -m pytest -q` (optional: `pip install pytest hypothesis`, the `dev` extra; not needed for the demo); keep `outputs\demo\...\demo_report.html` as a backup to show if the laptop misbehaves.
 Say clearly in the room: inputs are synthetic; results are simulation on stated assumptions, not field validation (README, "Honest scope notes").
+## Industrial shadow and savings demo
+
+Use the [industrial pilot guide](docs/INDUSTRIAL_PILOT.md) to start a factory meter or data center BMS replay in the React dashboard. The factory edition also offers a built-in month of load data for a one-click savings report.

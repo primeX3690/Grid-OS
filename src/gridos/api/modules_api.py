@@ -3,6 +3,8 @@
 (test_phase4_licensing.py walks every route and asserts it maps to a module)."""
 from __future__ import annotations
 
+import csv
+from io import StringIO
 import numpy as np
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
@@ -54,6 +56,34 @@ class AtcIn(BaseModel):
     r_lt_ohm: float = Field(0.02, gt=0)
     revenue_billed_inr: float | None = Field(None, ge=0)
     revenue_collected_inr: float | None = Field(None, ge=0)
+
+
+class DtrCsv(BaseModel):
+    csv: str = Field(min_length=1, max_length=2_000_000)
+    dt_h: float = Field(0.25, gt=0, le=24)
+    r_lt_ohm: float = Field(0.02, gt=0)
+
+
+@router.post("/api/v4/atc/audit-csv")
+def atc_audit_csv(body: DtrCsv):
+    try:
+        reader = csv.DictReader(StringIO(body.csv.removeprefix("\ufeff")))
+        names = reader.fieldnames or ()
+        consumers = [key for key in names if key.startswith("consumer_") and key.endswith("_kwh")]
+        if "dtr_kwh" not in names or not consumers or len(consumers) > 256 or len(names) != len(set(names)):
+            raise ValueError("CSV requires dtr_kwh and unique consumer_<id>_kwh columns (maximum 256)")
+        dtr, readings = [], []
+        for index, row in enumerate(reader, 1):
+            if index > MAX_N:
+                raise ValueError("too many DTR readings")
+            dtr.append(float(row["dtr_kwh"]))
+            readings.append([float(row[key]) for key in consumers])
+        if not np.isfinite(dtr).all() or not np.isfinite(readings).all() or any(v < 0 for v in dtr) or np.any(np.asarray(readings) < 0):
+            raise ValueError("energy readings must be finite and nonnegative")
+        return {**atc_audit(AtcIn(dtr_kwh=dtr, consumer_kwh=readings, dt_h=body.dt_h, r_lt_ohm=body.r_lt_ohm)),
+                "consumer_columns": consumers}
+    except (TypeError, ValueError) as exc:
+        raise HTTPException(422, str(exc)) from exc
 
 
 @router.post("/api/v4/atc/audit")

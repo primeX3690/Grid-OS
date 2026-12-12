@@ -9,8 +9,8 @@ from typing import Callable, Iterable, TextIO
 
 BLOCK_MINUTES = 15
 IST = timezone(timedelta(hours=5, minutes=30), "IST")
-KINDS = ("THERMAL", "HYDRO", "SOLAR", "BESS")
-DSM_METHODS = ("TRACK_ONLY", "GENERAL_SELLER_2024_MODEL", "SOLAR_SELLER_2024_MODEL")
+KINDS = ("THERMAL", "HYDRO", "SOLAR", "WIND", "BESS")
+DSM_METHODS = ("TRACK_ONLY", "GENERAL_SELLER_2024_MODEL", "SOLAR_SELLER_2024_MODEL", "WIND_SELLER_2024_MODEL")
 
 
 @dataclass(frozen=True)
@@ -30,7 +30,8 @@ class Generator:
             raise ValueError("generator capability must be finite")
         if not 0 <= self.min_mw <= self.max_mw or min(self.ramp_up_mw_min, self.ramp_down_mw_min) < 0:
             raise ValueError("invalid generator capability or ramp limits")
-        eligible = {"GENERAL_SELLER_2024_MODEL": {"THERMAL", "HYDRO"}, "SOLAR_SELLER_2024_MODEL": {"SOLAR"}}
+        eligible = {"GENERAL_SELLER_2024_MODEL": {"THERMAL", "HYDRO"}, "SOLAR_SELLER_2024_MODEL": {"SOLAR"},
+                    "WIND_SELLER_2024_MODEL": {"WIND"}}
         if self.dsm_method in eligible and self.kind not in eligible[self.dsm_method]:
             raise ValueError("the configured DSM method does not cover this generator class")
         if self.ws_x_pct is not None and not 0 <= self.ws_x_pct <= 100:

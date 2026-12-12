@@ -21,6 +21,16 @@ def local_time(timestamp: datetime) -> datetime:
 
 
 @dataclass(frozen=True)
+class PowerFactorSlab:
+    minimum_pf: float
+    energy_adjustment_pct: float
+
+    def __post_init__(self):
+        if not 0 <= self.minimum_pf <= 1 or not -100 <= self.energy_adjustment_pct <= 100:
+            raise ValueError("PF slab thresholds are 0–1 and charge adjustments are -100–100%")
+
+
+@dataclass(frozen=True)
 class IndustrialTariff:
     utility: str
     bands: tuple[Band, ...]
@@ -31,6 +41,7 @@ class IndustrialTariff:
     energy_basis: str = "kVAh"
     minimum_billed_demand_fraction: float = 0.0
     reference: str = "User-supplied tariff assumptions"
+    pf_slabs: tuple[PowerFactorSlab, ...] = ()
 
     def __post_init__(self):
         if self.utility not in UTILITIES or self.energy_basis not in ("kWh", "kVAh"):
@@ -45,6 +56,13 @@ class IndustrialTariff:
         errors = validate_plan(self.energy_plan)
         if errors:
             raise ValueError(errors[0])
+        if len({s.minimum_pf for s in self.pf_slabs}) != len(self.pf_slabs):
+            raise ValueError("duplicate power factor threshold")
+
+    def power_factor_adjustment_pct(self, pf: float | None) -> float:
+        slab = max((s for s in self.pf_slabs if pf is not None and pf >= s.minimum_pf),
+                   key=lambda s: s.minimum_pf, default=None)
+        return slab.energy_adjustment_pct if slab else 0.0
 
     @property
     def energy_plan(self) -> TariffPlan:
@@ -57,7 +75,8 @@ class IndustrialTariff:
         for row in fields.pop("bands"):
             bands.append(Band(name=row["name"], hours=tuple(row["hours"]), rate=Decimal(str(row["inr_per_unit"])),
                               days=row.get("days", "all"), months=tuple(row.get("months", range(1, 13)))))
-        return cls(bands=tuple(bands), **fields)
+        slabs = tuple(PowerFactorSlab(**s) for s in fields.pop("pf_slabs", ()))
+        return cls(bands=tuple(bands), pf_slabs=slabs, **fields)
 
 
 # Illustrative class and time bands, with inland business-day assumptions. Actual orders are site inputs.

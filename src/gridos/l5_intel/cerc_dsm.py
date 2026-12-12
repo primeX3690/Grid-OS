@@ -204,8 +204,8 @@ def genco_block_payable(generator, block, injection_mw: float) -> float | None:
         result = general_seller_charge(block.schedule_mw / 4, injection_mw / 4, block.frequency_hz,
                                        block.reference_rate_inr_kwh)
         return result["payable_inr"]
-    if generator.dsm_method == "SOLAR_SELLER_2024_MODEL":
+    if generator.dsm_method in ("SOLAR_SELLER_2024_MODEL", "WIND_SELLER_2024_MODEL"):
         result = ws_seller_charge(block.schedule_mw / 4, injection_mw / 4, block.available_mw / 4,
-                                  block.reference_rate_inr_kwh, "solar", block.timestamp.date(), generator.ws_x_pct)
+                                  block.reference_rate_inr_kwh, generator.kind.lower(), block.timestamp.date(), generator.ws_x_pct)
         return result["payable_inr"]
     return None

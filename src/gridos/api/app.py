@@ -1,6 +1,8 @@
 """REST API (FastAPI) + dashboard — control-plane surface for operators and integrations."""
 from __future__ import annotations
 
+import asyncio
+from contextlib import asynccontextmanager
 from functools import lru_cache
 from pathlib import Path
 import os
@@ -23,7 +25,30 @@ from gridos.sim.scale import benchmark
 from gridos.sim import demo_data as DD
 from gridos.sim.acts import ACT_SCRIPT
 
-app = FastAPI(title="GRID-OS", version=__version__,
+@asynccontextmanager
+async def pilot_lifespan(application):
+    application.state.pilot_sources = []
+    tasks = []
+    if path := os.environ.get("GRIDOS_PILOT_CONFIG"):
+        from gridos.pilot import load_sources
+        if OPERATION_MODE != "SHADOW_READONLY":
+            raise RuntimeError("Pilot acquisition requires SHADOW_READONLY")
+        scopes = set(application.state.edition_access.describe()["modules"])
+        sources = load_sources(path, scopes)
+        if any(not s.replay for s in sources) and os.environ.get("GRIDOS_AUTH") != "strict":
+            raise RuntimeError("Set GRIDOS_AUTH=strict to serve live pilot telemetry")
+        application.state.pilot_sources = sources
+        access = application.state.edition_access
+        tasks = [asyncio.create_task(source.run(access.allows_module)) for source in sources]
+    try:
+        yield
+    finally:
+        for task in tasks:
+            task.cancel()
+        await asyncio.gather(*tasks, return_exceptions=True)
+
+
+app = FastAPI(title="GRID-OS", version=__version__, lifespan=pilot_lifespan,
               description="National Energy Operating System — simulation & control API + dashboard")
 from . import v2 as _v2  # noqa: E402
 
