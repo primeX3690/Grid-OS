@@ -60,7 +60,7 @@ def make_server(service: GridOSService, host: str = "127.0.0.1", port: int = 808
         def do_GET(self):
             path, _, qs = self.path.partition("?")
             if path == "/v1/health":
-                return self._send(200, {"ok": True, "service": "gridos", "version": service.catalog()["version"]})
+                return self._send(200, {"ok": True, "service": "gridos", "version": service.catalog()["version"], **service.operation_status()})
             if not self._authed():
                 return self._send(401, {"error": "unauthorised"})
             try:

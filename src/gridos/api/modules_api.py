@@ -12,6 +12,7 @@ from ..l1_twin import transformer_c5791 as T
 from ..l4_ai import bess_h2_cooptimizer as CO
 from ..l4_ai import vvo_cvr as V
 from ..l5_intel import dtr_audit as DA
+from ..l5_intel import atc_loss
 
 router = APIRouter()
 MAX_N = 20_000
@@ -51,10 +52,14 @@ class AtcIn(BaseModel):
     consumer_kwh: list[list[float]] = Field(max_length=MAX_N)
     dt_h: float = Field(0.25, gt=0, le=24)
     r_lt_ohm: float = Field(0.02, gt=0)
+    revenue_billed_inr: float | None = Field(None, ge=0)
+    revenue_collected_inr: float | None = Field(None, ge=0)
 
 
 @router.post("/api/v4/atc/audit")
 def atc_audit(b: AtcIn):
+    if (b.revenue_billed_inr is None) != (b.revenue_collected_inr is None):
+        raise HTTPException(422, "supply both billed and collected revenue for AT&C accounting")
     C = np.asarray(b.consumer_kwh, float)
     if C.ndim != 2 or C.shape[0] != len(b.dtr_kwh) or C.shape[0] < 4:
         raise HTTPException(422, "consumer_kwh must be (T, N) with T == len(dtr_kwh) >= 4")
@@ -62,7 +67,10 @@ def atc_audit(b: AtcIn):
     a = DA.audit(np.asarray(b.dtr_kwh, float), C, spec, b.dt_h)
     top = DA.pinpoint(a["residual_kwh"], C) if a["flagged"] else []
     a["residual_kwh"] = [round(float(x), 4) for x in a["residual_kwh"][:500]]
-    return {**a, "suspects": top}
+    result = {**a, "suspects": top}
+    if b.revenue_billed_inr is not None and b.revenue_collected_inr is not None:
+        result["atc"] = atc_loss.atc(sum(b.dtr_kwh), float(C.sum()), b.revenue_billed_inr, b.revenue_collected_inr)
+    return result
 
 
 class DtrHealthIn(BaseModel):

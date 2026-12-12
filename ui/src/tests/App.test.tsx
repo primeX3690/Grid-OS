@@ -31,6 +31,7 @@ describe("dashboard against real API fixtures", () => {
 
   it("renders every panel without an error line", async () => {
     render(<App />);
+    await screen.findByText(/① Operations overview/);
     await waitFor(() => expect(screen.queryAllByText("loading…")).toHaveLength(0), { timeout: 5000 });
     expect(screen.queryAllByRole("alert")).toHaveLength(0);
     for (const h of ["① Operations overview", "③ Cascade start", "④ GRID-OS stops the cascade at step 3", "⑥ HVDC support", "Autonomous black start", "Regulatory sandbox", "Scale proof"])
@@ -61,6 +62,7 @@ describe("dashboard against real API fixtures", () => {
   it("a failing endpoint degrades one card, not the page", async () => {
     failing = /traces\/hvdc/;
     render(<App />);
+    await screen.findByText(/① Operations overview/);
     await waitFor(() => expect(screen.queryAllByText("loading…")).toHaveLength(0), { timeout: 5000 });
     const alerts = screen.getAllByRole("alert");
     expect(alerts).toHaveLength(1);
@@ -92,5 +94,26 @@ describe("dashboard against real API fixtures", () => {
     expect(await screen.findByText("Redémarrage autonome (black start)")).toBeTruthy();
     await userEvent.selectOptions(screen.getByLabelText("language"), "en");
     expect(await screen.findByText("Autonomous black start")).toBeTruthy();
+  });
+
+  it("shows the shadow banner and only factory workflows on a scoped deployment", async () => {
+    const fetch = vi.fn(async (url: string) => {
+      if (!url.startsWith("/health")) return new Response("{}", { status: 404 });
+      return new Response(JSON.stringify({
+        ...(fx("health") as object),
+        operation_mode: "SHADOW_READONLY",
+        operation_banner: "SHADOW MODE: READ-ONLY (0% CONTROL RISK)",
+        edition_profile: {edition: "FACTORY_CAMPUS", full_workbench: false, modules: ["md_guard", "savings_report"], locked: []},
+      }));
+    });
+    vi.stubGlobal("fetch", fetch);
+    render(<App />);
+    await screen.findByRole("heading", { name: "Factory & campus" });
+    expect(screen.getByText("SHADOW MODE: READ-ONLY (0% CONTROL RISK)")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "15-minute demand guard" })).toBeTruthy();
+    expect(screen.queryByText(/Cascading failure guard/)).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Solar/BESS savings report" }));
+    expect(screen.getByLabelText("Historical meter CSV")).toBeTruthy();
+    expect(fetch.mock.calls.map(([url]) => url)).not.toContain("/demo/script");
   });
 });

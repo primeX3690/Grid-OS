@@ -75,10 +75,10 @@ def rtu():
 
 
 def test_live_adapter_reads_and_writes_over_a_real_socket(rtu):
-    a = LiveFieldAdapter(PMAP, TcpTransport("127.0.0.1", rtu.port), [(0, 1), (5, 1)])
+    a = LiveFieldAdapter(PMAP, TcpTransport("127.0.0.1", rtu.port), [(0, 1), (5, 1)], operation_mode="CLOSED_LOOP")
     s = {x.point: x for x in a.poll()}
     assert s["feeder_kw"].value == pytest.approx(1234.5) and s["feeder_kw"].quality is Quality.GOOD and a.health()["connected"]
-    gate = CommandGate(PMAP)
+    gate = CommandGate(PMAP, "CLOSED_LOOP")
     a.write(gate.authorise("tap", 2, 100.0))
     assert rtu.regs[5] == 2
     assert {x.point: x.value for x in a.poll()}["tap"] == 2
@@ -103,12 +103,12 @@ def test_connection_loss_is_contained_and_reconnects_with_jitter(rtu):
 
 def test_unreachable_device_backs_off_and_never_raises():
     s = socket.socket(); s.bind(("127.0.0.1", 0)); port = s.getsockname()[1]; s.close()        # closed port
-    a = LiveFieldAdapter(PMAP, TcpTransport("127.0.0.1", port, timeout=0.2), [(0, 1)], policy=ReconnectPolicy(base_s=10, cap_s=60, rng=random.Random(3)))
+    a = LiveFieldAdapter(PMAP, TcpTransport("127.0.0.1", port, timeout=0.2), [(0, 1)], policy=ReconnectPolicy(base_s=10, cap_s=60, rng=random.Random(3)), operation_mode="CLOSED_LOOP")
     for _ in range(5):
         assert a.poll() == []
     assert a.errors == 1 and a.attempt == 1                                # later polls are inside the backoff window: no connect storm
     with pytest.raises(TransportError):
-        a.write(CommandGate(PMAP).authorise("tap", 1, 1.0))
+        a.write(CommandGate(PMAP, "CLOSED_LOOP").authorise("tap", 1, 1.0))
 
 
 def test_backoff_is_bounded_full_jitter():
@@ -213,7 +213,7 @@ def test_mutual_tls_requires_valid_client_certificate(tmp_path):
 
 # ------------------------------------------------------------------ guardrails + audit
 def _guard(tmp_path, now=lambda: 1000.0):
-    return ots.ActuationGuard(CommandGate(PMAP), ots.AuditChain(str(tmp_path / "audit.jsonl"), b"k" * 32), clock=now)
+    return ots.ActuationGuard(CommandGate(PMAP, "CLOSED_LOOP"), ots.AuditChain(str(tmp_path / "audit.jsonl"), b"k" * 32), clock=now)
 
 
 def test_default_is_read_only_and_arming_needs_engineer(tmp_path):

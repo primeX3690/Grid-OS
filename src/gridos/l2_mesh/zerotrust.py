@@ -5,6 +5,8 @@ Envelope: {cmd:{kind,target,value,reason}, issuer, seq, ts, nonce} signed (Ed255
 ``GatedSink`` wraps any ``kinetic.CommandSink``: L4 signs with the node's HSM identity, the gate verifies, only then the sink is called.
 """
 from __future__ import annotations
+from gridos.config import OperationMode
+from gridos.l1_twin.interlock import OperationBlocked, OperationInterlock
 
 import hashlib
 import json
@@ -136,16 +138,26 @@ class CommandGate:
 class GatedSink:
     """Wraps a kinetic CommandSink: every command is signed by this node's HSM key and must pass the gate before the real sink sees it."""
 
-    def __init__(self, inner, gate: CommandGate, hsm: Hsm, label: str, issuer: str, cosigner=None):
+    def __init__(self, inner, gate: CommandGate, hsm: Hsm, label: str, issuer: str, cosigner=None, *,
+                 operation_mode: OperationMode | None = None):
         self.inner, self.gate, self.hsm, self.label, self.issuer, self.cosigner = inner, gate, hsm, label, issuer, cosigner
+        self._interlock = OperationInterlock.for_deployment(operation_mode)
         self.seq = 0; self.blocked = 0
 
-    def send(self, cmd) -> None:
+    def authorise(self, cmd) -> bool:
+        """Sign and validate a proposed command without releasing it."""
         self.seq += 1
         c = {"kind": cmd.kind, "target": cmd.target, "value": float(cmd.value), "reason": cmd.reason}
         env = sign_command(self.hsm, self.label, self.issuer, self.seq, c, ts=self.gate.clock())
         co = self.cosigner(c, self.gate.clock()) if self.cosigner else None
-        if self.gate.authorise(env, co):
-            self.inner.send(cmd)
+        return self.gate.authorise(env, co)
+
+    def send(self, cmd) -> None:
+        if self.authorise(cmd):
+            try:
+                self._interlock.check("field_sink", cmd.kind, cmd.target, cmd.value, ts=self.gate.clock())
+                self.inner.send(cmd)
+            except OperationBlocked:
+                self.blocked += 1
         else:
             self.blocked += 1

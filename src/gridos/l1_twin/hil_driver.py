@@ -18,6 +18,8 @@ import abc
 import csv
 import os
 import socket
+from gridos.config import OperationMode
+from gridos.l1_twin.interlock import OperationBlocked, OperationInterlock
 import struct
 import threading
 import time
@@ -91,15 +93,18 @@ class FileBackend(AnalogBackend):
 
 
 class UdpBackend(AnalogBackend):
-    def __init__(self, host: str, port: int, timeout_s: float = 0.2):
+    def __init__(self, host: str, port: int, timeout_s: float = 0.2, *,
+                 operation_mode: OperationMode | None = None):
+        self._interlock = OperationInterlock.for_deployment(operation_mode)
         self.addr = (host, port)
         self.sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         self.sock.settimeout(timeout_s)
 
     def write(self, seq, bits, codes, volts):
         try:
+            self._interlock.check("hil_udp", "analog_output", str(self.addr), volts)
             self.sock.sendto(pack_frame(seq, bits, codes), self.addr)
-        except OSError as e:
+        except (OSError, OperationBlocked) as e:
             raise BackendError(str(e)) from e
 
     def close(self):
@@ -107,11 +112,13 @@ class UdpBackend(AnalogBackend):
 
 
 class CallbackBackend(AnalogBackend):
-    def __init__(self, write_volts):
+    def __init__(self, write_volts, *, operation_mode: OperationMode | None = None):
+        self._interlock = OperationInterlock.for_deployment(operation_mode)
         self.fn = write_volts
 
     def write(self, seq, bits, codes, volts):
         try:
+            self._interlock.check("hil_callback", "analog_output", "analog_channels", volts)
             self.fn(list(volts))
         except Exception as e:                                           # noqa: BLE001 — a vendor SDK can raise anything
             raise BackendError(str(e)) from e

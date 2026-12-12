@@ -19,10 +19,10 @@ def mgr(edition, **kw):
 
 def test_edition_matrix_is_exactly_as_specified():
     d = MODULES_BY_EDITION
-    assert {"dlms_meter", "atc_theft", "dtr_health", "vvo_cvr", "flisr", "cerc_dsm"} == set(d["DISCOM_UTILITY"])
+    assert {"dlms_meter", "atc_theft", "dtr_health", "vvo_cvr", "flisr", "cerc_dsm", "cascade_guard", "utility_protocols"} == set(d["DISCOM_UTILITY"])
     assert "dlr" in d["TRANSMISSION_ISO"] and "dlr" not in d["DISCOM_UTILITY"] and "atc_theft" not in d["TRANSMISSION_ISO"]
     assert not set(d["DATACENTER_MICROGRID"]) & (set(d["DISCOM_UTILITY"]) | set(d["TRANSMISSION_ISO"]))
-    assert set(d["ENTERPRISE_FULL"]) == set(ALL_MODULES) and len(EDITIONS) == 5
+    assert set(d["ENTERPRISE_FULL"]) == set(ALL_MODULES) and len(EDITIONS) == 8
 
 
 @pytest.mark.parametrize("edition", [e for e in EDITIONS])

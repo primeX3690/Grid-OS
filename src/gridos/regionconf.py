@@ -16,6 +16,26 @@ import importlib
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Literal
+
+EditionName = Literal["FACTORY_CAMPUS", "DATACENTER_TIER4", "POWER_GEN_IPP", "DISCOM_UTILITY", "ENTERPRISE_FULL"]
+CUSTOMER_EDITIONS = ("FACTORY_CAMPUS", "DATACENTER_TIER4", "POWER_GEN_IPP", "DISCOM_UTILITY", "ENTERPRISE_FULL")
+
+
+@dataclass(frozen=True)
+class EditionProfile:
+    name: str
+    workflows: tuple[str, ...]
+    full_workbench: bool = False
+
+
+EDITION_PROFILES = {
+    "FACTORY_CAMPUS": EditionProfile("FACTORY_CAMPUS", ("md_guard", "industrial_tariff", "mfm_opcua", "savings_report")),
+    "DATACENTER_TIER4": EditionProfile("DATACENTER_TIER4", ("dc_transfer", "dc_sync", "cooling_coupling", "bacnet_bms")),
+    "POWER_GEN_IPP": EditionProfile("POWER_GEN_IPP", ("cerc_dsm", "genco_ramp", "genco_bess", "genco_protocols", "sunspec")),
+    "DISCOM_UTILITY": EditionProfile("DISCOM_UTILITY", ("atc_theft", "dtr_health", "vvo_cvr", "cascade_guard", "utility_protocols", "dlms_meter")),
+    "ENTERPRISE_FULL": EditionProfile("ENTERPRISE_FULL", (), full_workbench=True),
+}
 
 
 class RegionConfigError(ValueError):
@@ -86,6 +106,7 @@ class RegionConfig:
     note: str = ""
     currency: str = "USD"
     tariff: str = "USA"
+    edition: str | None = None
 
     @property
     def enabled(self) -> list:
@@ -100,7 +121,7 @@ class RegionConfig:
         return out
 
 
-def build(region: str, overrides: dict | None = None, freq_hz: float | None = None) -> RegionConfig:
+def build(region: str, overrides: dict | None = None, freq_hz: float | None = None, *, edition: str | None = None) -> RegionConfig:
     key = ALIASES.get(str(region).strip().upper(), str(region).strip().upper())
     errs: list = []
     if key not in PRESETS:
@@ -116,9 +137,11 @@ def build(region: str, overrides: dict | None = None, freq_hz: float | None = No
             feats[k] = v
     if freq_hz is not None and float(freq_hz) != p.f_nom:
         errs.append(f"freq_hz {freq_hz} does not match REGION {key} ({p.f_nom:g} Hz); remove freq_hz or change REGION")
+    if edition is not None and edition not in CUSTOMER_EDITIONS:
+        errs.append(f"unknown edition {edition!r}; choose one of {CUSTOMER_EDITIONS}")
     if errs:
         raise RegionConfigError("; ".join(errs))
-    return RegionConfig(key, p.f_nom, p.grid_code, p.demand_profile, feats, p.note, p.currency, p.tariff)
+    return RegionConfig(key, p.f_nom, p.grid_code, p.demand_profile, feats, p.note, p.currency, p.tariff, edition)
 
 
 # ------------------------------------------------------------------ file loading (YAML; a tiny fallback parser keeps it working without PyYAML)
@@ -172,14 +195,14 @@ def load_region_config(path: str | Path | None = None, region: str | None = None
         raise RegionConfigError(f"{p} not found")
     if not isinstance(raw, dict):
         raise RegionConfigError(f"{p}: top level must be a mapping")
-    allowed = {"REGION", "freq_hz", "features", "base_mva", "grid_code_file"}
+    allowed = {"REGION", "freq_hz", "features", "base_mva", "grid_code_file", "EDITION"}
     extra = set(raw) - allowed
     if extra:
         raise RegionConfigError(f"{p}: unknown keys {sorted(extra)} (allowed: {sorted(allowed)})")
     reg = region or os.environ.get("GRIDOS_REGION") or raw.get("REGION") or "INDIA"
     _EXTRAS.clear()
     _EXTRAS.update({k: raw[k] for k in ("base_mva", "grid_code_file") if k in raw})
-    return build(reg, raw.get("features") or {}, raw.get("freq_hz"))
+    return build(reg, raw.get("features") or {}, raw.get("freq_hz"), edition=os.environ.get("GRIDOS_EDITION") or raw.get("EDITION"))
 
 
 _EXTRAS: dict = {}

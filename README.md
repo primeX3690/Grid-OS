@@ -11,6 +11,10 @@ L2  Decentralized Mesh & Ledger    signed DAG · gossip · partition-heal · Byz
 L1  Hardware Abstraction & Twin    multi-area swing dynamics · AC/DC power flow + N-1 · coupled co-simulation · MQTT/Modbus · UDP HIL
 ```
 
+## Industrial pilot
+
+See the [industrial pilot guide](docs/INDUSTRIAL_PILOT.md) for edition selection, the read-only shadow interlock, meter and BMS adapters, and historical savings reports.
+
 ## Round 14: production hardening (r14) - see docs/ADR-0002_production_hardening.md and docs/PRODUCTION_GUIDE.md
 Rust core (protocol framers, IEEE 738, sparse LU, edge store-and-forward, Ed25519 licence check) with Python fallbacks; five grid-loss engines; live/sim adapters with mTLS, dual-control actuation and a tamper-evident audit chain;
 five licensed editions (`gridos license ...`, 403 `LicenseScopeError`, UI gating); US/EU/MENA/India region packs with dynamic 50/60 Hz; 100,000-bus AC solve; generic HIL, tag mapping, declarative grid codes, coupled

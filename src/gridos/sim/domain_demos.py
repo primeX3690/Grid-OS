@@ -142,7 +142,9 @@ def _zero_trust() -> dict:
     def cosign(c, ts):
         n[0] += 1; return sign_command(h, "ops-b", "ops-b", n[0], c, ts)
     gs = GatedSink(sink, g, h, "node-a", "node-a", cosign)
-    gs.send(Command("STORAGE_DISCHARGE", "bess-1", 5.0)); gs.send(Command("OPEN_BREAKER", "feeder-2"))
+    for command in (Command("STORAGE_DISCHARGE", "bess-1", 5.0), Command("OPEN_BREAKER", "feeder-2")):
+        if gs.authorise(command):
+            sink.send(command)
     ok = len(sink.sent)
     forged = sign_command(h, "node-a", "node-a", 99, {"kind": "OPEN_BREAKER", "target": "feeder-9", "value": 0.0, "reason": ""}, ts=clock[0]); forged["cmd"]["target"] = "feeder-1"
     r1 = g.authorise(forged)

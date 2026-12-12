@@ -10,7 +10,9 @@ import socket
 import struct
 import threading
 
-from .pmu import RegisterBackend
+from gridos.config import OperationMode
+from gridos.l1_twin.interlock import OperationBlocked, OperationInterlock
+from .pmu import MemoryRegisterBank, RegisterBackend
 
 
 class ModbusError(Exception):
@@ -28,9 +30,11 @@ def _recv_exact(sock: socket.socket, n: int) -> bytes:
 
 
 class ModbusTcpServer:
-    def __init__(self, regs, host: str = "127.0.0.1", port: int = 0, unit: int = 1, n_regs: int = 65536, tick=None):
+    def __init__(self, regs, host: str = "127.0.0.1", port: int = 0, unit: int = 1, n_regs: int = 65536, tick=None, *,
+                 operation_mode: OperationMode | None = None):
         """``regs``: a dict addr->value, or an object with .read(addr)/.write(addr, value) (MemoryRegisterBank)."""
         self.regs, self.unit, self.n_regs, self.tick = regs, unit, n_regs, tick
+        self._interlock = None if type(regs) in (dict, MemoryRegisterBank) else OperationInterlock.for_deployment(operation_mode)
         self.sock = socket.socket(); self.sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         self.sock.bind((host, port)); self.sock.listen(8)
         self.host, self.port = self.sock.getsockname()
@@ -54,6 +58,8 @@ class ModbusTcpServer:
         return self.regs.read(a) if hasattr(self.regs, "read") else int(self.regs.get(a, 0))
 
     def _wr(self, a: int, v: int) -> None:
+        if self._interlock is not None:
+            self._interlock.check("modbus_server", "write", f"unit:{self.unit}/register:{a}", v)
         if hasattr(self.regs, "write"):
             self.regs.write(a, v)
         else:
@@ -118,10 +124,14 @@ class ModbusTcpServer:
             return self._exc(fc, 1)
         except struct.error:
             return self._exc(fc, 3)
+        except OperationBlocked:
+            return self._exc(fc, 1)
 
 
 class ModbusTcpClient:
-    def __init__(self, host: str, port: int = 502, unit: int = 1, timeout: float = 2.0):
+    def __init__(self, host: str, port: int = 502, unit: int = 1, timeout: float = 2.0, *,
+                 operation_mode: OperationMode | None = None):
+        self._interlock = OperationInterlock.for_deployment(operation_mode)
         self.s = socket.create_connection((host, port), timeout=timeout)
         self.unit, self._tid = unit, 0
 
@@ -129,6 +139,9 @@ class ModbusTcpClient:
         self.s.close()
 
     def _txn(self, pdu: bytes) -> bytes:
+        if pdu[0] not in (3, 4):
+            address = int.from_bytes(pdu[1:3], "big")
+            self._interlock.check("modbus_tcp", f"function_{pdu[0]}", f"unit:{self.unit}/register:{address}", pdu[3:].hex())
         self._tid = (self._tid + 1) & 0xFFFF
         self.s.sendall(struct.pack(">HHHB", self._tid, 0, len(pdu) + 1, self.unit) + pdu)
         tid, pid, length, unit = struct.unpack(">HHHB", _recv_exact(self.s, 7))
@@ -151,8 +164,9 @@ class ModbusTcpClient:
 
 
 class ModbusTcpBackend(RegisterBackend):
-    def __init__(self, host: str, port: int = 502, unit: int = 1):
-        self.c = ModbusTcpClient(host, port, unit)
+    def __init__(self, host: str, port: int = 502, unit: int = 1, *,
+                 operation_mode: OperationMode | None = None):
+        self.c = ModbusTcpClient(host, port, unit, operation_mode=operation_mode)
 
     def read(self, addr: int) -> int:
         return self.c.read_holding(addr, 1)[0]

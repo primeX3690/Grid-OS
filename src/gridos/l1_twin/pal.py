@@ -16,6 +16,8 @@ from dataclasses import dataclass, field
 from typing import Any, Mapping
 
 from gridos.l1_twin import dnp3, iec104, iec61850
+from gridos.config import OperationMode
+from gridos.l1_twin.interlock import CommandRejected, OperationInterlock, ShadowRecommendation, SimulatedImpact
 
 
 class Quality(enum.Enum):
@@ -98,7 +100,10 @@ class ModbusAdapter:
             if any(addr + i not in regs for i in range(n)):
                 out.append(Sample(pid, 0.0, Quality.INVALID, ts, self.source))
                 continue
-            raw = b"".join(struct.pack(">H", regs[addr + i] & 0xFFFF) for i in range(n))
+            words = [regs[addr + i] & 0xFFFF for i in range(n)]
+            if b.get("word_order") == "little":
+                words.reverse()
+            raw = b"".join(struct.pack(">H", word) for word in words)
             v = {"u16": lambda: struct.unpack(">H", raw)[0], "s16": lambda: struct.unpack(">h", raw)[0], "u32": lambda: struct.unpack(">I", raw)[0],
                  "s32": lambda: struct.unpack(">i", raw)[0], "f32": lambda: struct.unpack(">f", raw)[0]}[typ]()
             if spec.kind == "binary":
@@ -211,25 +216,36 @@ class Iec104Adapter:
 
 
 # ---------------------------------------------------------------------------------------------------------------------------- command gate
-class CommandRejected(Exception):
-    pass
-
-
 @dataclass(frozen=True)
 class Command:
     point: str
     value: float | bool
     ts: float
+    simulated_impact: SimulatedImpact | None = None
 
 
 class CommandGate:
-    """Protocol-independent command validation. Returns a `Command` that adapters may encode; raises `CommandRejected` otherwise."""
+    """Check deployment mode before authorizing a canonical command."""
 
-    def __init__(self, pmap: PointMap) -> None:
+    def __init__(self, pmap: PointMap, operation_mode: OperationMode | None = None) -> None:
         self.pmap = pmap
         self.last: dict[str, tuple[float | bool, float]] = {}
+        self._interlock = OperationInterlock.for_deployment(operation_mode)
 
-    def authorise(self, point: str, value: float | bool, now: float) -> Command:
+    @classmethod
+    def for_simulation(cls, pmap: PointMap) -> "CommandGate":
+        """Allow the twin to model recommendations. Field transports still gate egress."""
+        gate = cls(pmap)
+        gate._interlock = OperationInterlock("CLOSED_LOOP")
+        return gate
+
+    @property
+    def operation_mode(self) -> OperationMode:
+        return self._interlock.operation_mode
+
+    def authorise(self, point: str, value: float | bool, now: float, *,
+                  impact: SimulatedImpact | None = None) -> Command:
+        self._interlock.check("pal", "command", point, value, ts=now, impact=impact)
         spec = self.pmap.points.get(point)
         if spec is None:
             raise CommandRejected(f"unknown point {point}")
@@ -254,7 +270,7 @@ class CommandGate:
             if prev is not None and now - prev[1] < spec.min_interval_s:
                 raise CommandRejected(f"{point}: commands closer than {spec.min_interval_s}s")
         self.last[point] = (value, now)
-        return Command(point, value, now)
+        return Command(point, value, now, impact)
 
 
 def load_tagmap(path: str):

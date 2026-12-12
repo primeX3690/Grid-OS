@@ -75,7 +75,7 @@ def test_gated_sink_blocks_unauthorised_node():
     sink = RecordingSink(); n = [0]
     def cosign(c, ts):
         n[0] += 1; return sign_command(h, "b", "b", n[0], c, ts)
-    gs = GatedSink(sink, g, h, "a", "a", cosign)
+    gs = GatedSink(sink, g, h, "a", "a", cosign, operation_mode="CLOSED_LOOP")
     gs.send(Command("STORAGE_DISCHARGE", "bess-1", 5.0)); gs.send(Command("OPEN_BREAKER", "feeder-1"))
     gs.send(Command("STORAGE_DISCHARGE", "bess-1", 900.0))              # above role limit
     assert [c.kind for c in sink.sent] == ["STORAGE_DISCHARGE", "OPEN_BREAKER"] and gs.blocked == 1

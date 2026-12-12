@@ -8,6 +8,8 @@ import struct
 import time
 
 from .. import native_bridge as nb
+from ..config import OperationMode, operation_status
+from ..l1_twin.interlock import OperationInterlock
 from ..l1_twin.pal import Command, ModbusAdapter, PointMap, Quality, Sample
 from .base import FieldAdapter
 from .resilient import MonotonicClock, ReconnectPolicy
@@ -123,7 +125,12 @@ class LiveFieldAdapter(FieldAdapter):
     kind = "live"
 
     def __init__(self, pmap: PointMap, transport: Transport, polls: list, unit: int = 1, policy: ReconnectPolicy | None = None,
-                 clock: MonotonicClock | None = None, io_timeout: float = 1.0, sleep=None):
+                 clock: MonotonicClock | None = None, io_timeout: float = 1.0, sleep=None, *,
+                 operation_mode: OperationMode | None = None, read_function: int = 3):
+        if read_function not in (3, 4):
+            raise ValueError("Modbus telemetry supports function 3 or 4")
+        self._interlock = OperationInterlock.for_deployment(operation_mode)
+        self._read_function = read_function
         self.pmap, self.t, self.polls, self.unit = pmap, transport, polls, unit
         self.mb = ModbusAdapter(pmap, unit)
         self.policy, self.clock, self.io_timeout = policy or ReconnectPolicy(), clock or MonotonicClock(), io_timeout
@@ -154,6 +161,8 @@ class LiveFieldAdapter(FieldAdapter):
             pass
 
     def _txn(self, fc: int, data: bytes):
+        if fc not in (3, 4):
+            self._interlock.check("modbus", f"function_{fc}", f"unit:{self.unit}")
         self.tid = (self.tid + 1) & 0xFFFF
         self.t.send(nb.modbus_encode(self.tid, self.unit, fc, data))
         deadline = time.monotonic() + self.io_timeout
@@ -168,7 +177,9 @@ class LiveFieldAdapter(FieldAdapter):
                 raise TransportError(f"framing: {e}") from e
             self._buf = self._buf[used:]
             for tid, unit, rfc, body in frames:
-                if tid == self.tid:
+                if tid == self.tid and unit == self.unit:
+                    if rfc not in (fc, fc | 0x80):
+                        raise TransportError("unexpected response function")
                     return rfc, body
 
     def poll(self) -> list[Sample]:
@@ -178,7 +189,7 @@ class LiveFieldAdapter(FieldAdapter):
         regs: dict = {}
         try:
             for start, count in self.polls:
-                rfc, body = self._txn(3, struct.pack(">HH", start, count))
+                rfc, body = self._txn(self._read_function, struct.pack(">HH", start, count))
                 try:
                     vals = nb.modbus_registers(rfc, body)
                 except ValueError as e:
@@ -194,6 +205,7 @@ class LiveFieldAdapter(FieldAdapter):
         return self.mb.decode(regs, now)
 
     def write(self, cmd: Command) -> None:
+        self._interlock.check("modbus", "write", cmd.point, cmd.value, ts=cmd.ts, impact=cmd.simulated_impact)
         if not self.connected and not self._connect(self.clock.now()):
             raise TransportError("not connected")
         spec = self.pmap.points[cmd.point]
@@ -208,7 +220,7 @@ class LiveFieldAdapter(FieldAdapter):
 
     def health(self) -> dict:
         return {"kind": self.kind, "connected": self.connected, "errors": self.errors, "last_error": self.last_error, "cycles": self.cycles,
-                "last_ok_ts": self.last_ok_ts, "retry_attempt": self.attempt}
+                "last_ok_ts": self.last_ok_ts, "retry_attempt": self.attempt, **operation_status(self._interlock.operation_mode)}
 
     def close(self) -> None:
         self.t.close()

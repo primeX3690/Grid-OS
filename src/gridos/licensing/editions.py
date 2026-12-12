@@ -4,12 +4,15 @@ from __future__ import annotations
 CORE = "core"
 
 MODULES_BY_EDITION = {
-    "DISCOM_UTILITY": ("dlms_meter", "atc_theft", "dtr_health", "vvo_cvr", "flisr", "cerc_dsm"),
+    "DISCOM_UTILITY": ("dlms_meter", "atc_theft", "dtr_health", "vvo_cvr", "flisr", "cerc_dsm", "cascade_guard", "utility_protocols"),
     "TRANSMISSION_ISO": ("dlr", "pmu_wams", "cascade_guard", "acopf", "hvdc_multiarea", "black_start"),
     "DATACENTER_MICROGRID": ("dc_transfer", "peak_shaving", "demand_response", "cooling_coupling", "islanding"),
     "RENEWABLE_EV_VPP": ("derms_vpp", "ieee2030_5", "sunspec", "ocpp_ev", "curtailment_market"),
+    "FACTORY_CAMPUS": ("md_guard", "industrial_tariff", "mfm_opcua", "savings_report"),
+    "DATACENTER_TIER4": ("dc_transfer", "dc_sync", "cooling_coupling", "bacnet_bms", "peak_shaving"),
+    "POWER_GEN_IPP": ("cerc_dsm", "genco_ramp", "genco_bess", "genco_protocols", "sunspec"),
 }
-ALL_MODULES = tuple(m for ms in MODULES_BY_EDITION.values() for m in ms)
+ALL_MODULES = tuple(dict.fromkeys(m for ms in MODULES_BY_EDITION.values() for m in ms))
 MODULES_BY_EDITION["ENTERPRISE_FULL"] = ALL_MODULES
 EDITIONS = tuple(MODULES_BY_EDITION)
 
@@ -23,6 +26,11 @@ ROUTE_MODULES = (
     ("/api/v4/cooling", "cooling_coupling"), ("/api/v4/islanding", "islanding"),
     ("/api/v4/vpp", "derms_vpp"), ("/api/v4/ieee2030-5", "ieee2030_5"), ("/api/v4/sunspec", "sunspec"), ("/api/v4/ev", "ocpp_ev"),
     ("/api/v4/curtailment", "curtailment_market"),
+    ("/api/v4/factory/demand", "md_guard"), ("/api/v4/factory/tariff", "industrial_tariff"),
+    ("/api/v4/factory/metering", "mfm_opcua"), ("/api/v4/factory/backtest", "savings_report"),
+    ("/api/v4/dg-sync", "dc_sync"), ("/api/v4/bacnet", "bacnet_bms"),
+    ("/api/v4/genco/ramp", "genco_ramp"), ("/api/v4/genco/bess", "genco_bess"),
+    ("/api/v4/genco/protocols", "genco_protocols"), ("/api/v4/utility/protocols", "utility_protocols"),
     # legacy v0.x demo endpoints that belong to a module
     ("/traces/cascade", "cascade_guard"), ("/traces/guard", "cascade_guard"), ("/traces/black-start", "black_start"),
     ("/traces/hvdc", "hvdc_multiarea"), ("/traces/voltage-hvdc", "hvdc_multiarea"), ("/traces/cross-border", "curtailment_market"),

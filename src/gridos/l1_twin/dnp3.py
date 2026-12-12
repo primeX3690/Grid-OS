@@ -7,6 +7,8 @@ real TCP loopback; NOT conformance-tested against a third-party stack (no opendn
 responses: say so in any claim. See docs/DOMAINS.md.
 """
 from __future__ import annotations
+from gridos.config import OperationMode
+from gridos.l1_twin.interlock import OperationBlocked, OperationInterlock
 
 import socketserver
 import struct
@@ -145,11 +147,13 @@ def build_crob_request(seq: int, fc: int, crobs: list[Crob]) -> bytes:
 class Outstation:
     """Point database + request handler. ``on_operate(index, code, count) -> status`` is the actuator hook (breaker/feeder)."""
 
-    def __init__(self, address: int = 10, binaries: int = 0, analogs: int = 0, on_operate=None, select_timeout_s: float = 10.0, now=None):
+    def __init__(self, address: int = 10, binaries: int = 0, analogs: int = 0, on_operate=None, select_timeout_s: float = 10.0, now=None, *,
+                 operation_mode: OperationMode | None = None):
         import time as _t
         self.address = address
         self.bi = [False] * binaries; self.ai = [0.0] * analogs
         self.on_operate = on_operate or (lambda idx, code, count: ST_SUCCESS)
+        self._interlock = OperationInterlock.for_deployment(operation_mode) if on_operate is not None else None
         self.select_timeout = select_timeout_s; self._now = now or _t.monotonic
         self.selected: dict[int, tuple[Crob, float]] = {}
         self.last_seq = None; self.restart = True
@@ -202,6 +206,14 @@ class Outstation:
                 return bytes([resp_ac, FC_RESPONSE]) + self.iin(bad_param=True)
             now = self._now(); res = []
             for c in crobs:
+                if self._interlock is not None:
+                    try:
+                        self._interlock.check("dnp3", "select" if fc == FC_SELECT else "operate",
+                                              f"station:{self.address}/{c.index}", c.code)
+                    except OperationBlocked:
+                        c.status = ST_NOT_AUTH
+                        res.append(c)
+                        continue
                 if c.index >= len(self.bi):
                     c.status = ST_NOT_SUPPORTED
                 elif (c.code & 0x0F) not in (3, 4):

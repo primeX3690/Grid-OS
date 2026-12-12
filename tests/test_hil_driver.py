@@ -48,7 +48,7 @@ def test_backend_failures_go_to_the_safe_state_with_hold_or_zero():
         if state["fail"]:
             raise RuntimeError("sdk down")
         state["out"].append(volts)
-    d = AnalogOutputDriver(CallbackBackend(w), fail_policy="zero", max_consecutive_errors=2)
+    d = AnalogOutputDriver(CallbackBackend(w, operation_mode="CLOSED_LOOP"), fail_policy="zero", max_consecutive_errors=2)
     assert d.update({"Va": 1e5})
     state["fail"] = True
     assert not d.update({"Va": 1e5}) and not d.safe
@@ -79,7 +79,7 @@ def test_udp_backend_delivers_valid_frames_to_a_receiver():
         for _ in range(3):
             got.append(unpack_frame(srv.recvfrom(256)[0]))
     th = threading.Thread(target=rx); th.start()
-    d = AnalogOutputDriver(UdpBackend("127.0.0.1", srv.getsockname()[1]))
+    d = AnalogOutputDriver(UdpBackend("127.0.0.1", srv.getsockname()[1], operation_mode="CLOSED_LOOP"))
     for k in range(3):
         assert d.update({"Va": 1e5 * k})
     th.join(); srv.close(); d.close()

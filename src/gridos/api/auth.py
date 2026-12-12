@@ -22,6 +22,55 @@ from pathlib import Path
 ROLES = {"viewer": 1, "operator": 2, "admin": 3}
 
 
+class EditionAccess:
+    """Intersect a deployment profile with signed licence entitlements."""
+
+    def __init__(self, manager, configured_edition: str | None = None):
+        from gridos.regionconf import EDITION_PROFILES
+        if configured_edition is not None and configured_edition not in EDITION_PROFILES:
+            raise ValueError(f"unknown deployment edition {configured_edition!r}")
+        self.manager = manager
+        self.configured_edition = configured_edition
+
+    def scope(self, state):
+        from gridos.regionconf import EDITION_PROFILES
+        # A sandbox deployment can preview an edition. A signed edition always keeps its own boundaries.
+        signed_profile = EDITION_PROFILES.get(state.edition)
+        deployment = EDITION_PROFILES.get(self.configured_edition)
+        restricted_profiles = [p for p in (signed_profile, deployment) if p and not p.full_workbench]
+        modules = set(state.modules)
+        for profile in restricted_profiles:
+            modules.intersection_update(profile.workflows)
+        full_workbench = not restricted_profiles and state.edition != "UNLICENSED"
+        name = state.edition
+        if deployment and (not signed_profile or signed_profile.full_workbench) and state.edition != "UNLICENSED":
+            name = deployment.name if not deployment.full_workbench else state.edition
+        return name, modules, full_workbench
+
+    def describe(self) -> dict:
+        from gridos.licensing.editions import ALL_MODULES
+        state = self.manager.state()
+        name, modules, full = self.scope(state)
+        return {"edition": name, "full_workbench": full, "modules": sorted(modules),
+                "locked": sorted(set(ALL_MODULES) - modules)}
+
+    def require(self, path: str) -> None:
+        from gridos.licensing.editions import CORE, module_for_path
+        from gridos.licensing.manager import LicenseScopeError
+        state = self.manager.state()
+        edition, modules, full = self.scope(state)
+        module = module_for_path(path)
+        bootstrap = {"/", "/health", "/api/license", "/api/v2/login", "/api/v2/me"}
+        route = path.rstrip("/") or "/"
+        account = route == "/api/v2/users" or route.startswith("/api/v2/users/")
+        dashboard = route == "/ui" or route.startswith("/ui/")
+        if module != CORE:
+            if module not in modules:
+                raise LicenseScopeError(module, edition)
+        elif not full and route not in bootstrap and not account and not dashboard:
+            raise LicenseScopeError("enterprise_workbench", edition)
+
+
 def secret_env(name: str, default: str = "") -> str:
     """Value of $NAME, or the contents of the file named by $NAME_FILE (Docker/Kubernetes secrets); the file wins, trailing newline stripped."""
     f = os.environ.get(name + "_FILE")

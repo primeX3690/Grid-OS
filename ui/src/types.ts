@@ -1,7 +1,13 @@
 // Response shapes of the GRID-OS API as used by the dashboard. `null` appears in traces where the simulation produced NaN/inf.
 export type Num = number | null;
 
-export interface Health { status: string; version: string; kem: string; pqc_active: boolean }
+export interface Health {
+  status: string; version: string; kem: string; pqc_active: boolean;
+  operation_mode?: "SHADOW_READONLY" | "ADVISORY" | "CLOSED_LOOP";
+  operation_banner?: string;
+  hardware_interlock_verified?: boolean;
+  edition_profile?: { edition: string; full_workbench: boolean; modules: string[]; locked: string[] };
+}
 export interface SyntheticInertia { t: number[]; f_off: number[]; f_on: number[]; nadir_off: number; nadir_on: number; rocof_off: number; rocof_on: number }
 export interface NetworkDown { t: number[]; f: number[]; blackout_avoided: boolean; nadir: number; final: number; ufls: unknown[] }
 export interface BlackStart { t: number[]; load: number[]; f: number[]; completed: boolean; duration_s: number; events: unknown[] }

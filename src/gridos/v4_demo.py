@@ -74,7 +74,7 @@ def run_v4() -> dict:
       {"id": "f2.p", "kind": "analog", "lo": -9999, "hi": 9999, "bindings": {"iec104": {"ioa": 3}}},
       {"id": "d1.p", "kind": "analog", "writable": true, "cmd_lo": 0, "cmd_hi": 100, "bindings": {"iec104": {"ioa": 4}}},
       {"id": "d1.q", "kind": "analog", "writable": true, "cmd_lo": -60, "cmd_hi": 60, "bindings": {"iec104": {"ioa": 5}}}]}""")
-    twin = ZonalTwin("tr.p", [Feeder("F1", "f1.p"), Feeder("F2", "f2.p")], [Der("d1", "d1.p", "d1.q", 100.0)], CommandGate(pmap))
+    twin = ZonalTwin("tr.p", [Feeder("F1", "f1.p"), Feeder("F2", "f2.p")], [Der("d1", "d1.p", "d1.q", 100.0)], CommandGate.for_simulation(pmap))
     ad = Iec104Adapter(pmap)
     twin.ingest(ad.decode(i4.Asdu(i4.M_ME_NC_1, 3, 1, [i4.InfoObject(1, 1000.0), i4.InfoObject(2, 610.0), i4.InfoObject(3, 395.0)]), 0.0))
     cmds = twin.der_request("d1", 80.0, 40.0, now=1.0)

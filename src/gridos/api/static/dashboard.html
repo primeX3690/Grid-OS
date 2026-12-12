@@ -81,7 +81,7 @@ async function pf(){const c=$('case').value,d=await get('/powerflow/'+c);kpi('k_
  [d.n_minus_1.secure+'/'+(d.n_minus_1.secure+d.n_minus_1.violation+d.n_minus_1.islanding+d.n_minus_1.diverged),'N-1 secure (islanding '+d.n_minus_1.islanding+')'],[d.margin.secure_k+'×','secure load margin']]);
  bars('c_pf',d.vm,{ymin:Math.min(0.85,d.min_vm),ymax:Math.max(1.1,d.max_vm)})}
 async function init(){
- get('/health').then(h=>{$('kem').textContent=(h.pqc_active?'🔐 PQC active · ':'⚠ classical · ')+h.kem;$('ver').textContent='v'+h.version});
+ get('/health').then(h=>{$('kem').textContent=(h.pqc_active?'🔐 PQC active · ':'⚠ classical · ')+h.kem;$('ver').textContent='v'+h.version;const b=document.createElement('p');b.setAttribute('role','status');b.style.cssText='margin:12px 18px;padding:10px;border:1px solid #a16207;color:#a16207;font-weight:bold';b.textContent=h.operation_banner??'Operation mode unavailable';if(h.operation_mode==='SHADOW_READONLY')b.textContent+=' · Grid-OS control output is blocked. Site hardware interlock is unverified.';document.querySelector('header').after(b)});
  get('/traces/synthetic-inertia').then(d=>{kpi('k_si',[[d.nadir_off.toFixed(2)+' Hz','nadir without','bad'],[d.nadir_on.toFixed(2)+' Hz','nadir GRID-OS','ok'],[d.rocof_off.toFixed(1)+' → '+d.rocof_on.toFixed(1),'RoCoF Hz/s']]);
   const n=d.t.findIndex(v=>v>30);line('c_si',d.t.slice(0,n),[{y:d.f_off.slice(0,n),color:css('--warn')},{y:d.f_on.slice(0,n),color:css('--ok')}],{ymin:47.8,ymax:50.4,hline:50})});
  get('/traces/network-down').then(d=>{kpi('k_nd',[[d.blackout_avoided?'avoided':'BLACKOUT','blackout',d.blackout_avoided?'ok':'bad'],[d.nadir.toFixed(2)+' Hz','nadir'],[d.final.toFixed(2)+' Hz','recovered (no comms)'],[d.ufls.length,'local shed actions']]);

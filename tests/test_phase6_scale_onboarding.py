@@ -136,7 +136,7 @@ def test_vendor_translators_roundtrip_and_udp_loopback(name):
                 continue
             plant.sendto(prof.to_vendor([x + 1.0 for x in prof.from_vendor(b)]), addr)
     th = threading.Thread(target=run, daemon=True); th.start()
-    link = HG.UdpLink(0, ("127.0.0.1", plant.getsockname()[1]), 1.0)
+    link = HG.UdpLink(0, ("127.0.0.1", plant.getsockname()[1]), 1.0, operation_mode="CLOSED_LOOP")
     try:
         out = HG.GenericHil(link, prof).exchange(vals)
         assert out == pytest.approx([x + 1 for x in vals], abs=1e-3)
@@ -156,7 +156,7 @@ def test_translator_rejects_wrong_sizes_and_overflow_and_unknown_profile_keys():
         HG.PROFILES["rtds_gtnet_skt"].to_vendor([3e6])
     with pytest.raises(HG.FrameError):
         HG.load_profile({"name": "x", "bogus": 1})
-    g = HG.GenericHil(HG.UdpLink(0, ("127.0.0.1", 9), 0.05), HG.PROFILES["typhoon_hil"])
+    g = HG.GenericHil(HG.UdpLink(0, ("127.0.0.1", 9), 0.05, operation_mode="CLOSED_LOOP"), HG.PROFILES["typhoon_hil"])
     assert g.exchange([1.0]) is None and g.drops == 1                       # no plant: bounded wait, counted, no exception
     g.link.close()
 
@@ -487,4 +487,7 @@ def test_gridos_cli_exposes_onboard_and_license(example, capsys):
     from gridos.sim.cli import main
     assert main(["onboard", "--profile", str(example / "country.yaml"), "map-tags"]) == 0
     assert main(["license", "keygen", "--out-dir", str(example / "keys")]) == 0
-    assert (example / "keys" / "public.key").exists() and oct(os.stat(example / "keys" / "private.key").st_mode)[-3:] == "600"
+    assert (example / "keys" / "public.key").exists()
+    assert (example / "keys" / "private.key").exists()
+    if os.name == "posix":
+        assert oct(os.stat(example / "keys" / "private.key").st_mode)[-3:] == "600"

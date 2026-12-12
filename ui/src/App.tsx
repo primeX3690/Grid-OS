@@ -7,6 +7,7 @@ import { BlackStartPanel, CascadePanel, CommsPanel, CoupledPanel, CosimPanel, Cr
 import { V2Panel } from "./V2Panel";
 import { SubstationSLD } from "./SubstationSLD";
 import { Gate, LicenseProvider, filterActs, useLicense } from "./license";
+import { EditionWorkspace } from "./EditionWorkspace";
 
 function DemoBar({ script, active, setActive, loc }: { script: DemoScript; active: number; setActive: (i: number) => void; loc: Locale }) {
   const [showVideo, setShowVideo] = useState(false);
@@ -35,7 +36,10 @@ function DemoBar({ script, active, setActive, loc }: { script: DemoScript; activ
 
 export default function App() {
   const health = useFetch<Health>("/health");
-  const script = useFetch<DemoScript>("/demo/script");
+  const info = health.state === "ready" ? health.data : null;
+  const profile = info?.edition_profile;
+  const workbench = health.state === "ready" && (profile?.full_workbench ?? true);
+  const script = useFetch<DemoScript>(workbench ? "/demo/script" : null);
   const [active, setActive] = useState(0);
   const [loc, setLoc] = useState<Locale>(() => parseLocale(typeof localStorage !== "undefined" ? localStorage.getItem("gridos.locale") : null));
   const [cur, setCur] = useState<Currency>("USD");
@@ -50,20 +54,25 @@ export default function App() {
         <h1>⚡ GRID-OS</h1>
         <span className="pill">{health.state === "ready" ? `${health.data.pqc_active ? "🔐 PQC active · " : "⚠ classical · "}${health.data.kem}` : "…"}</span>
         <span className="pill">{health.state === "ready" ? `v${health.data.version}` : ""}</span>
-        {license.info && <span className="pill" data-testid="edition">{license.info.edition}{license.info.mode === "sandbox" ? " · sandbox" : ""}</span>}
-        <span className="pill">{t(loc, "layers")}</span>
+        {(profile || license.info) && <span className="pill" data-testid="edition">{profile?.edition ?? license.info?.edition}{license.info?.mode === "sandbox" ? " · sandbox" : ""}</span>}
+        {workbench && <span className="pill">{t(loc, "layers")}</span>}
         <label className="pill">{t(loc, "language")}{" "}<select aria-label="language" value={loc} onChange={(e) => setLoc(parseLocale(e.target.value))}>{LOCALES.map((l) => <option key={l} value={l}>{l}</option>)}</select></label>
         <label className="pill">{t(loc, "currency")}{" "}<select aria-label="currency" value={cur} onChange={(e) => setCur(e.target.value as Currency)}>{CURRENCIES.map((c) => <option key={c} value={c}>{c}</option>)}</select>{" "}<span data-testid="money-sample">{formatMoney(1234567.5, cur, loc)}</span></label>
       </header>
-      {script.state === "ready" && <DemoBar script={{ ...script.data, acts }} active={active} setActive={setActive} loc={loc} />}
-      <main>
+      <div className="operation-banner" aria-live="polite">
+        <strong>{info?.operation_banner ?? (info ? "SHADOW MODE: READ-ONLY (0% CONTROL RISK)" : "Operation mode unavailable")}</strong>
+        {info?.operation_mode === "SHADOW_READONLY" && <span>Grid-OS control output is blocked. Site hardware interlock is unverified.</span>}
+      </div>
+      {workbench && script.state === "ready" && <DemoBar script={{ ...script.data, acts }} active={active} setActive={setActive} loc={loc} />}
+      {profile && <EditionWorkspace edition={profile.edition} modules={profile.modules} showTitle={!workbench} />}
+      {workbench && <main>
         <OpsPanel active={panel} /><CosimPanel active={panel} /><Gate module="cascade_guard"><CascadePanel active={panel} /></Gate><Gate module="cascade_guard"><GuardPanel active={panel} /></Gate>
         <Gate module="hvdc_multiarea"><VoltagePanel active={panel} /></Gate><Gate module="hvdc_multiarea"><HvdcPanel active={panel} /></Gate><ProtectionPanel active={panel} /><ReplayPanel active={panel} />
         <InertiaPanel /><NetworkDownPanel /><Gate module="black_start"><BlackStartPanel /></Gate><Gate module="curtailment_market"><CrossBorderPanel /></Gate><CyberPanel /><PowerFlowPanel /><ScalePanel /><CoupledPanel /><CommsPanel />
         <V2Panel />
         <SubstationSLD />
         <SandboxPanel />
-      </main>
+      </main>}
     </LicenseProvider>
   );
 }

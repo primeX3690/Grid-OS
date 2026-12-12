@@ -62,7 +62,7 @@ def _pts(t, f=50.0, nan=False):
 
 
 def test_service_modes_and_command_policy():
-    t = [1000.0]; h, gate = _gate(lambda: t[0]); s = GridOSService(gate=gate, clock=lambda: t[0], recover_n=3)
+    t = [1000.0]; h, gate = _gate(lambda: t[0]); s = GridOSService(gate=gate, clock=lambda: t[0], recover_n=3, operation_mode="CLOSED_LOOP")
     s.remember_setpoints({"gas-1": 80.0})
     for _ in range(3):
         t[0] += 0.1; r = s.ingest(_pts(t[0]))

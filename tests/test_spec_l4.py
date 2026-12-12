@@ -32,7 +32,7 @@ def test_kinetic_loop_opens_every_cut_breaker_and_limits_chatter():
 
 
 def test_kinetic_commands_can_be_carried_as_goose_frames():
-    sink = GooseTripSink()
+    sink = GooseTripSink(operation_mode="CLOSED_LOOP")
     KineticLoop(sink).handle(_island_action())
     assert len(sink.frames) == 2
     pdu = decode_frame(sink.frames[0])

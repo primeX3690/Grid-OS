@@ -7,8 +7,18 @@ gridos.toml (production bare-metal), dev.toml, ci.toml. Secrets (API signing key
 from __future__ import annotations
 
 import os
-import tomllib
 from dataclasses import dataclass, field, fields, replace
+from typing import Literal, cast
+
+try:
+    import tomllib
+except ModuleNotFoundError:  # Python 3.10
+    import tomli as tomllib
+
+OperationMode = Literal["SHADOW_READONLY", "ADVISORY", "CLOSED_LOOP"]
+DEFAULT_OPERATION_MODE: OperationMode = "SHADOW_READONLY"
+OPERATION_MODES = ("SHADOW_READONLY", "ADVISORY", "CLOSED_LOOP")
+SHADOW_BANNER = "SHADOW MODE: READ-ONLY (0% CONTROL RISK)"
 
 
 class ConfigError(ValueError):
@@ -75,6 +85,24 @@ class Config:
     parallel: ParallelCfg = ParallelCfg()
     ledger: LedgerCfg = LedgerCfg()
     api: ApiCfg = ApiCfg()
+    operation_mode: OperationMode = "SHADOW_READONLY"
+
+
+def validate_operation_mode(mode: object) -> OperationMode:
+    if mode not in OPERATION_MODES:
+        raise ConfigError(f"operation_mode must be one of {OPERATION_MODES}")
+    return cast(OperationMode, mode)
+
+
+def operation_status(mode: OperationMode) -> dict:
+    banner = {
+        "SHADOW_READONLY": SHADOW_BANNER,
+        "ADVISORY": "ADVISORY MODE: READ-ONLY",
+        "CLOSED_LOOP": "CLOSED LOOP: CONTROL ENABLED",
+    }[mode]
+    return {"operation_mode": mode, "operation_banner": banner,
+            "control_writes_enabled": mode == "CLOSED_LOOP",
+            "hardware_interlock_verified": False}
 
 
 def _coerce(cur, raw: str):
@@ -137,10 +165,20 @@ def _validate(c: Config) -> list[str]:
 
 def load_config(path: str | None = None, env: dict | None = None) -> Config:
     env = os.environ if env is None else env
-    raw = tomllib.load(open(path, "rb")) if path else {}
+    raw = {}
+    if path:
+        with open(path, "rb") as source:
+            raw = tomllib.load(source)
     cfg = Config()
     problems = []
     for f in fields(Config):
+        if f.name == "operation_mode":
+            mode = env.get("GRIDOS_OPERATION_MODE", raw.get(f.name, DEFAULT_OPERATION_MODE))
+            try:
+                cfg = replace(cfg, operation_mode=validate_operation_mode(mode))
+            except ConfigError as exc:
+                problems.append(str(exc))
+            continue
         sec = getattr(cfg, f.name)
         vals = dict(raw.get(f.name, {}))
         unknown = set(vals) - {x.name for x in fields(sec)}
@@ -166,6 +204,13 @@ def load_config(path: str | None = None, env: dict | None = None) -> Config:
     return cfg
 
 
+def deployment_operation_mode() -> OperationMode:
+    path = os.environ.get("GRIDOS_CONFIG")
+    if path:
+        return load_config(path).operation_mode
+    return validate_operation_mode(os.environ.get("GRIDOS_OPERATION_MODE", DEFAULT_OPERATION_MODE))
+
+
 def trip_settings(cfg: Config):
     from gridos.l1_twin.ne39 import TripSettings
     t = TripSettings.for_system(cfg.system.freq_hz)
@@ -177,6 +222,6 @@ def build_driver(cfg: Config):
     from gridos.l1_twin.hil_channelmap import IOProfile, PROFILES
     from gridos.l1_twin.hil_driver import AnalogOutputDriver, FileBackend, LoopbackBackend, UdpBackend
     h = cfg.hil
-    be = {"loopback": lambda: LoopbackBackend(), "udp": lambda: UdpBackend(h.host, h.port), "file": lambda: FileBackend(h.capture_path)}[h.backend]()
+    be = {"loopback": lambda: LoopbackBackend(), "udp": lambda: UdpBackend(h.host, h.port, operation_mode=cfg.operation_mode), "file": lambda: FileBackend(h.capture_path)}[h.backend]()
     pr = IOProfile(h.module, h.bits, h.v_range, 16, PROFILES[h.module].verified)
     return AnalogOutputDriver(be, pr, h.kv_ll, h.i_full_scale_ka, h.fail_policy, h.max_consecutive_errors, h.watchdog_s)

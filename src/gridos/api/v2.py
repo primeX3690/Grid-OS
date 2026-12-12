@@ -144,6 +144,10 @@ async def _recv(ws: WebSocket, timeout: float | None = None) -> dict:
 
 @router.websocket("/ws/v2/stream")
 async def stream(ws: WebSocket):
+    access = getattr(ws.app.state, "edition_access", None)
+    if access is not None and not access.describe()["full_workbench"]:
+        await ws.close(4403)
+        return
     await ws.accept()
     try:
         msg = await _recv(ws, 5.0)

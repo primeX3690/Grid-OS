@@ -1,5 +1,7 @@
 # GRID-OS production configuration — bare-metal deployment. Validate with:  gridos config-check configs/gridos.toml
 # Override any value from the environment:  GRIDOS__HIL__HOST=10.0.0.20  GRIDOS__PARALLEL__WORKERS=16
+operation_mode = "SHADOW_READONLY"
+
 [system]
 freq_hz = 50                  # 50 (India, Nepal, Europe, GCC) or 60 (US); trips follow: 50.5/49.2 Hz or 60.5/59.2 Hz
 base_mva = 100.0

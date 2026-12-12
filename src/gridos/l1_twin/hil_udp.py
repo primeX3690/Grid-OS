@@ -12,6 +12,8 @@ import math
 import socket
 import struct
 import threading
+from gridos.config import OperationMode
+from .interlock import OperationInterlock
 
 from .area import Area
 from .hil import HILBridge, HILFrame, LoopbackHIL
@@ -39,7 +41,9 @@ def unpack(data: bytes):
 
 class UdpHILTransport(HILBridge):
     def __init__(self, host: str, port: int, setpoint_channels: list[str], measurement_channels: list[str],
-                 timeout_s: float = 0.25, retries: int = 2, step_s: float = 0.05):
+                 timeout_s: float = 0.25, retries: int = 2, step_s: float = 0.05, *,
+                 operation_mode: OperationMode | None = None):
+        self._interlock = OperationInterlock.for_deployment(operation_mode)
         self.addr, self.sp_ch, self.m_ch = (host, port), setpoint_channels, measurement_channels
         self.timeout, self.retries, self.step_s = timeout_s, retries, step_s
         self.sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
@@ -49,6 +53,8 @@ class UdpHILTransport(HILBridge):
         self.last_frame: HILFrame | None = None
 
     def exchange(self, setpoints: dict[str, float]) -> HILFrame:
+        if setpoints:
+            self._interlock.check("hil_exchange", "setpoints", str(self.addr), setpoints)
         self.seq += 1
         req = pack(self.seq, [setpoints.get(c, math.nan) for c in self.sp_ch])
         for _ in range(self.retries + 1):

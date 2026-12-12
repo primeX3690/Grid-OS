@@ -56,7 +56,7 @@ def test_large_response_is_segmented_and_reassembled():
 
 def test_select_before_operate_and_direct_operate():
     ops = []
-    o = Outstation(10, binaries=4, on_operate=lambda i, c, n: (ops.append((i, c)), ST_SUCCESS)[1])
+    o = Outstation(10, binaries=4, on_operate=lambda i, c, n: (ops.append((i, c)), ST_SUCCESS)[1], operation_mode="CLOSED_LOOP")
     m = Master(1, 10)
     assert m.decode(_ex(o, m.operate(FC_OPERATE, [Crob(1, 0x43)])))["crob"][0].status == ST_NO_SELECT and ops == []
     assert m.decode(_ex(o, m.operate(FC_SELECT, [Crob(1, 0x43)])))["crob"][0].status == ST_SUCCESS

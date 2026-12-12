@@ -17,8 +17,11 @@ from __future__ import annotations
 
 import threading
 import time
+from dataclasses import asdict
 
 from gridos import __version__
+from gridos.config import OperationMode, operation_status
+from gridos.l1_twin.interlock import OperationBlocked, OperationInterlock
 from gridos.dataplane.ingest_gateway import IngestGateway, Reading
 from gridos.l4_ai.safe_mode import SafeModeSupervisor, SensorGuard, SensorSpec
 
@@ -32,10 +35,12 @@ class ServiceError(ValueError):
 
 
 class GridOSService:
-    def __init__(self, region_cfg=None, gate=None, quantities: dict | None = None, clock=time.time, f_nom: float | None = None, recover_n: int = 20, link_timeout_s: float = 5.0) -> None:
+    def __init__(self, region_cfg=None, gate=None, quantities: dict | None = None, clock=time.time, f_nom: float | None = None, recover_n: int = 20, link_timeout_s: float = 5.0, *,
+                 operation_mode: OperationMode | None = None) -> None:
         from gridos import regionconf as R
         self.cfg = region_cfg or R.build("INDIA")
         self.clock, self.gate = clock, gate
+        self._interlock = OperationInterlock.for_deployment(operation_mode)
         self._lock = threading.RLock()
         specs = quantities or DEFAULT_QUANTITIES
         guards = {q: SensorGuard(q, sp, min_valid=2, hold_s=2.0, ref_tol=(0.25 if q == "frequency" else 0.1)) for q, sp in specs.items()}
@@ -111,7 +116,10 @@ class GridOSService:
     def status(self) -> dict:
         with self._lock:
             d = self._evaluate(self.clock())
-            return {**d, "counters": dict(self.counters), "gate_log_len": len(self.gate.log) if self.gate else None, "gate_log_intact": self.gate.verify_log() if self.gate else None}
+            return {**d, **self.operation_status(), "counters": dict(self.counters), "gate_log_len": len(self.gate.log) if self.gate else None, "gate_log_intact": self.gate.verify_log() if self.gate else None}
+
+    def operation_status(self) -> dict:
+        return operation_status(self._interlock.operation_mode)
 
     # ---------------------------------------------------------------- commands
     def command(self, envelope: dict, cosign: dict | None = None) -> dict:
@@ -128,6 +136,12 @@ class GridOSService:
                 return {"accepted": False, "release": False, "reason": why, "mode": self._evaluate(now)["mode"]}
             d = self._evaluate(now)
             kind = envelope["cmd"]["kind"]
+            try:
+                self._interlock.check("service", kind, str(envelope["cmd"].get("target", "")), envelope["cmd"].get("value"), ts=now)
+            except OperationBlocked as exc:
+                self.counters["commands_refused"] += 1
+                return {"accepted": True, "release": False, "reason": str(exc), "mode": d["mode"],
+                        "recommendation": asdict(exc.recommendation), **self.operation_status()}
             if "remote_dispatch" not in d["allowed"] and kind not in PROTECTIVE_KINDS:
                 self.counters["commands_refused"] += 1
                 return {"accepted": True, "release": False, "reason": f"mode {d['mode']}: remote orders are refused (signature was valid)", "mode": d["mode"]}

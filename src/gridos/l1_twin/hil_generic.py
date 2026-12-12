@@ -5,6 +5,8 @@ Vendor translators turn a canonical value vector into the byte layout a real-tim
 ASSUMPTIONS (byte order, word type, header, scaling): they must be set to match the send/receive block configured in the user's own model (Opal-RT eMEGASIM / Artemis
 UDP/OpAsync blocks, RTDS RSCAD GTNET-SKT, Typhoon HIL Schematic Editor) and verified with a loopback test against the real device. No vendor SDK or licensed API is bundled."""
 from __future__ import annotations
+from gridos.config import OperationMode
+from .interlock import OperationInterlock
 
 import socket
 import struct
@@ -146,7 +148,9 @@ class SharedMemoryExchange:
 
 
 class UdpLink:
-    def __init__(self, local_port: int, remote: tuple, timeout: float = 0.2):
+    def __init__(self, local_port: int, remote: tuple, timeout: float = 0.2, *,
+                 operation_mode: OperationMode | None = None):
+        self._interlock = OperationInterlock.for_deployment(operation_mode)
         self.s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         self.s.bind(("0.0.0.0" if local_port else "127.0.0.1", local_port))
         self.s.settimeout(timeout)
@@ -154,12 +158,14 @@ class UdpLink:
         self.port = self.s.getsockname()[1]
 
     def send(self, b: bytes) -> None:
+        self._interlock.check("hil_vendor_udp", "write", str(self.remote), {"payload_bytes": len(b)})
         self.s.sendto(b, self.remote)
 
     def recv(self, n: int = 65535) -> bytes | None:
         try:
             return self.s.recvfrom(n)[0]
-        except socket.timeout:
+        except (socket.timeout, ConnectionResetError):
+            # Windows reports ICMP port-unreachable from a disconnected HIL target as WSAECONNRESET.
             return None
 
     def close(self):

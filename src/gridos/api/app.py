@@ -3,12 +3,15 @@ from __future__ import annotations
 
 from functools import lru_cache
 from pathlib import Path
+import os
 
 import numpy as np
 from fastapi import FastAPI, HTTPException
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, RedirectResponse
 
 from gridos import __version__
+from gridos.config import deployment_operation_mode, operation_status
+from gridos.regionconf import load_region_config
 from gridos.l1_twin.powerflow import Network, ac_power_flow, loadability_margin, n_minus_1, summarize
 from gridos.l5_intel.compliance import GRID_CODES
 from gridos.l5_intel.forecast import evaluate_models, evaluate_region
@@ -31,10 +34,13 @@ _v2.bootstrap_admin()
 from gridos.licensing import LicenseManager as _LM  # noqa: E402
 from .license_gate import install as _install_license  # noqa: E402
 from . import modules_api as _modules  # noqa: E402
+from . import edition_api as _edition  # noqa: E402
 
 LICENSE = _LM.from_env()
 app.include_router(_modules.router)
-_install_license(app, LICENSE)             # 403 LicenseScopeError for routes of unlicensed modules; GET /api/license for the UI
+app.include_router(_edition.router)
+_install_license(app, LICENSE, load_region_config(path=os.environ.get("GRIDOS_REGION_CONFIG")).edition)
+OPERATION_MODE = deployment_operation_mode()
 
 _OPEN = ("/", "/health", "/api/v2/login", "/docs", "/openapi.json", "/redoc")
 
@@ -44,12 +50,21 @@ async def strict_auth(request, call_next):
     """GRIDOS_AUTH=strict puts every legacy endpoint behind the viewer role (v0.6 endpoints are open by default)."""
     import os
     from fastapi.responses import JSONResponse
-    if os.environ.get("GRIDOS_AUTH", "") == "strict" and request.url.path not in _OPEN and not request.url.path.startswith("/api/v2/"):
+    if (os.environ.get("GRIDOS_AUTH", "") == "strict" and request.url.path not in _OPEN
+            and request.url.path != "/ui" and not request.url.path.startswith(("/ui/", "/api/v2/"))):
         try:
             _v2._claims(request.headers.get("authorization"))
         except HTTPException as e:
             return JSONResponse({"detail": e.detail}, status_code=e.status_code, headers=e.headers)
     return await call_next(request)
+
+
+@app.middleware("http")
+async def operation_banner(request, call_next):
+    response = await call_next(request)
+    response.headers["X-GridOS-Operation-Mode"] = OPERATION_MODE
+    response.headers["X-GridOS-Operation-Banner"] = operation_status(OPERATION_MODE)["operation_banner"]
+    return response
 
 
 def dec(a, n: int = 500) -> list:
@@ -61,6 +76,8 @@ def dec(a, n: int = 500) -> list:
 
 @app.get("/", include_in_schema=False)
 def dashboard():
+    if not app.state.edition_access.describe()["full_workbench"]:
+        return RedirectResponse("/ui/")
     return FileResponse(Path(__file__).parent / "static" / "dashboard.html")
 
 
@@ -74,7 +91,8 @@ if (_UI_DIR / "index.html").exists():                       # React/TypeScript d
 def health():
     from gridos.l2_mesh.pqc import default_kem
     kem = default_kem()
-    return {"status": "ok", "version": __version__, "kem": kem.name, "pqc_active": kem.pqc_active}
+    return {"status": "ok", "version": __version__, "kem": kem.name, "pqc_active": kem.pqc_active,
+            **operation_status(OPERATION_MODE), "edition_profile": app.state.edition_access.describe()}
 
 
 @app.get("/regions")

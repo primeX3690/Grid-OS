@@ -82,7 +82,7 @@ def test_modbus_tcp_functions_and_exceptions_over_a_real_socket():
     regs = {i: i for i in range(100)}
     srv = ModbusTcpServer(regs, n_regs=200).start()
     try:
-        be = ModbusTcpBackend(srv.host, srv.port)
+        be = ModbusTcpBackend(srv.host, srv.port, operation_mode="CLOSED_LOOP")
         assert be.c.read_holding(10, 5) == [10, 11, 12, 13, 14]
         be.c.write_single(50, 1234); assert regs[50] == 1234
         be.c.write_multiple(60, [1, 2, 3]); assert [regs[60], regs[61], regs[62]] == [1, 2, 3]
@@ -100,7 +100,7 @@ def test_sunspec_discovery_and_inverter_control_through_tcp():
     img = build_image(mn="GRIDOS", md="SIM-100", sn="A1")
     srv = ModbusTcpServer(img).start()
     try:
-        be = ModbusTcpBackend(srv.host, srv.port)
+        be = ModbusTcpBackend(srv.host, srv.port, operation_mode="CLOSED_LOOP")
         assert discover(be) == {1: (40002, 66), 123: (40070, 24)}
         inv = SunSpecInverter(be)
         assert inv.common()["Mn"] == "GRIDOS" and inv.common()["Md"] == "SIM-100" and inv.connected()
@@ -141,7 +141,7 @@ def test_smart_inverter_driver_over_modbus_tcp_with_a_simulated_device():
     bank = MemoryRegisterBank(rating_w=100_000.0, available_w=100_000.0, ramp_pct_s=50.0)
     srv = ModbusTcpServer(bank).start()
     try:
-        inv = SmartInverterDriver("pv1", ModbusTcpBackend(srv.host, srv.port), 100_000.0)
+        inv = SmartInverterDriver("pv1", ModbusTcpBackend(srv.host, srv.port, operation_mode="CLOSED_LOOP"), 100_000.0)
         inv.limit_to_mw(0.04)
         for _ in range(30):
             bank.tick(0.5)

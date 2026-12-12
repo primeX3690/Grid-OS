@@ -223,7 +223,8 @@ class GoosePublisher:
     """Event-driven publication: a data change is sent at once and then repeated at growing intervals until the heartbeat interval T0."""
 
     def __init__(self, gocb_ref: str, dat_set: str, go_id: str, conf_rev: int = 1, appid: int = 0x1000, dst: bytes = bytes([1, 0x0C, 0xCD, 1, 0, 1]),
-                 src: bytes = bytes(6), t_min_ms: float = 2.0, t_max_ms: float = 1000.0, backoff: float = 2.0):
+                 src: bytes = bytes(6), t_min_ms: float = 2.0, t_max_ms: float = 1000.0, backoff: float = 2.0, *,
+                 simulation: bool = False):
         self.gocb, self.ds, self.goid, self.conf_rev, self.appid, self.dst, self.src = gocb_ref, dat_set, go_id, conf_rev, appid, dst, src
         self.t_min, self.t_max, self.backoff = t_min_ms / 1e3, t_max_ms / 1e3, backoff
         self.values: list | None = None
@@ -231,11 +232,13 @@ class GoosePublisher:
         self.interval = self.t_max
         self.next_at = None
         self.sent = 0
+        self.simulation = simulation
 
     def _frame(self, now: float) -> bytes:
         ttl = int(round(2 * min(self.interval * self.backoff, self.t_max) * 1e3))
         self.sent += 1
-        return encode_frame(GoosePdu(self.gocb, ttl, self.ds, self.goid, now, self.st, self.sq, self.conf_rev, self.values), self.appid, self.dst, self.src)
+        return encode_frame(GoosePdu(self.gocb, ttl, self.ds, self.goid, now, self.st, self.sq, self.conf_rev, self.values,
+                                     simulation=self.simulation), self.appid, self.dst, self.src)
 
     def publish(self, values: list, now: float) -> list[bytes]:
         """Returns frames to send now (a change -> one frame; no change -> none, retransmissions come from poll())."""

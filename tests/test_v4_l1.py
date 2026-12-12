@@ -98,7 +98,7 @@ def test_splitter_recovers_even_when_noise_contains_a_false_start_octet(noise):
 # ---------------------------------------------------------------------------------------------------------------- link + stations
 def _pair():
     box = {}
-    m = i4.Link(lambda b: box["o"].receive(b))
+    m = i4.Link(lambda b: box["o"].receive(b), operation_mode="CLOSED_LOOP")
     o = i4.Link(lambda b: m.receive(b))
     box["o"] = o
     return m, o
@@ -147,7 +147,7 @@ def test_receiver_acknowledges_with_s_frames_and_k_window_blocks_a_silent_peer()
 def _station():
     m, o = _pair()
     ran = []
-    out = i4.Outstation(1, o, on_command=lambda ioa, v: ran.append((ioa, v)) or True)
+    out = i4.Outstation(1, o, on_command=lambda ioa, v: ran.append((ioa, v)) or True, operation_mode="CLOSED_LOOP")
     out.add(i4.Point(100, i4.M_SP_NA_1, True))
     out.add(i4.Point(200, i4.M_ME_NC_1, 49.98, deadband=0.05))
     out.add(i4.Point(300, i4.M_ME_NC_1, 0.0))
@@ -192,7 +192,7 @@ def test_select_expires():
     m, o = _pair()
     t = [0.0]
     ran = []
-    out = i4.Outstation(1, o, on_command=lambda i, v: ran.append(v) or True, select_timeout_s=5.0, now=lambda: t[0])
+    out = i4.Outstation(1, o, on_command=lambda i, v: ran.append(v) or True, select_timeout_s=5.0, now=lambda: t[0], operation_mode="CLOSED_LOOP")
     out.add(i4.Point(300, i4.M_ME_NC_1, 0.0))
     master = i4.Master(1, m)
     m.startdt()
@@ -299,7 +299,7 @@ def test_quality_is_normalised_across_protocols_and_implausible_values_are_inval
 
 def test_command_gate_is_protocol_independent_and_enforced_before_any_wire():
     pmap = PointMap.from_json(POINTS)
-    g = CommandGate(pmap)
+    g = CommandGate(pmap, "CLOSED_LOOP")
     for point, value, now, why in [("f1.p", 1.0, 0, "read-only"), ("nope", 1.0, 0, "unknown"), ("der1.p_sp", 900.0, 0, "limits"), ("der1.p_sp", float("nan"), 0, "non-finite")]:
         with pytest.raises(CommandRejected, match=why if why != "limits" else "limits"):
             g.authorise(point, value, now)
@@ -313,13 +313,13 @@ def test_command_gate_is_protocol_independent_and_enforced_before_any_wire():
 
 def test_one_command_encodes_for_each_wire_protocol_and_actuates_the_real_peer():
     pmap = PointMap.from_json(POINTS)
-    cmd = CommandGate(pmap).authorise("f1.brk", True, 0.0)
+    cmd = CommandGate(pmap, "CLOSED_LOOP").authorise("f1.brk", True, 0.0)
     spec = pmap.points[cmd.point]
     # Modbus (real socket): write the coil-register
     regs = {}
     srv = ModbusTcpServer(regs).start()
     try:
-        c = ModbusTcpClient(srv.host, srv.port)
+        c = ModbusTcpClient(srv.host, srv.port, operation_mode="CLOSED_LOOP")
         for addr, v in ModbusAdapter(pmap).encode_command(spec, cmd.value).items():
             c.write_single(addr, v)
         c.close()
@@ -335,7 +335,7 @@ def test_one_command_encodes_for_each_wire_protocol_and_actuates_the_real_peer()
     # IEC 104 select + execute through the station
     m, ol = _pair()
     done = []
-    stn = i4.Outstation(1, ol, on_command=lambda ioa, v: done.append((ioa, v)) or True)
+    stn = i4.Outstation(1, ol, on_command=lambda ioa, v: done.append((ioa, v)) or True, operation_mode="CLOSED_LOOP")
     stn.add(i4.Point(1003, i4.M_SP_NA_1, False))
     mm = i4.Master(1, m); m.startdt()
     ad = Iec104Adapter(pmap)
@@ -354,7 +354,7 @@ def _twin():
       {"id": "f2.p", "kind": "analog", "lo": -9999, "hi": 9999, "bindings": {"iec104": {"ioa": 3}}},
       {"id": "d1.p", "kind": "analog", "writable": true, "cmd_lo": 0, "cmd_hi": 100, "bindings": {"iec104": {"ioa": 4}}},
       {"id": "d1.q", "kind": "analog", "writable": true, "cmd_lo": -60, "cmd_hi": 60, "bindings": {"iec104": {"ioa": 5}}}]}""")
-    tw = ZonalTwin("tr.p", [Feeder("F1", "f1.p"), Feeder("F2", "f2.p")], [Der("d1", "d1.p", "d1.q", 100.0)], CommandGate(pmap2), stale_after_s=10.0)
+    tw = ZonalTwin("tr.p", [Feeder("F1", "f1.p"), Feeder("F2", "f2.p")], [Der("d1", "d1.p", "d1.q", 100.0)], CommandGate(pmap2, "CLOSED_LOOP"), stale_after_s=10.0)
     return tw, Iec104Adapter(pmap2)
 
 

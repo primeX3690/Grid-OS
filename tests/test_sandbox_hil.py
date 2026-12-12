@@ -34,7 +34,7 @@ def test_udp_hil_closed_loop_and_watchdog():
     a = build_demo_area()
     sp, ms = ["bat:bess-1"], ["f_hz", "rocof", "load_mw", "gen_mw", "soc:bess-1"]
     srv = HILPlantServer(a, sp, ms); srv.start()
-    cli = UdpHILTransport("127.0.0.1", srv.port, sp, ms, timeout_s=0.1, retries=1)
+    cli = UdpHILTransport("127.0.0.1", srv.port, sp, ms, timeout_s=0.1, retries=1, operation_mode="CLOSED_LOOP")
     try:
         fr = cli.exchange({"bat:bess-1": 5.0})
         assert fr.measurements["f_hz"] > 40 and a.batteries[0].p == 5.0

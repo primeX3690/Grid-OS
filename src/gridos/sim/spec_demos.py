@@ -287,16 +287,22 @@ def _layer_links() -> dict:
 
 
 def _field_io() -> dict:
+    from gridos.l1_twin.interlock import OperationBlocked
     from gridos.l1_twin.modbus_tcp import ModbusTcpBackend, ModbusTcpServer
-    from gridos.l1_twin.pmu import PmuConfig, PmuTcpClient, PmuTcpServer
+    from gridos.l1_twin.pmu import MemoryRegisterBank, PmuConfig, PmuTcpClient, PmuTcpServer
     from gridos.l1_twin.sunspec import SunSpecInverter, build_image, discover
     from gridos.l4_ai.kinetic import measure_goose_loopback
     img = build_image()
     srv = ModbusTcpServer(img).start()
-    be = ModbusTcpBackend(srv.host, srv.port)
+    be = ModbusTcpBackend(srv.host, srv.port, operation_mode="CLOSED_LOOP")
     models = discover(be)
     inv = SunSpecInverter(be)
-    inv.set_power_limit_pct(62.5)
+    try:
+        inv.set_power_limit_pct(62.5)
+    except OperationBlocked:
+        bank = MemoryRegisterBank()
+        bank.r = img
+        SunSpecInverter(bank).set_power_limit_pct(62.5)
     sun = {"models_found": sorted(models), "device": inv.common()["Md"], "limit_readback_pct": inv.power_limit_pct(), "limit_register": img[inv.a123 + 5],
            "requests_served": srv.requests}
     srv.close()

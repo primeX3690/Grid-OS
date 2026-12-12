@@ -196,3 +196,16 @@ def ws_seller_charge(schedule_mwh: float, actual_mwh: float, available_cap_mwh: 
         signed = -inr if over else inr
         parts.append({"band": t + 1, "mwh": seg, "multiple_of_contract": mults[t], "inr": signed}); total += signed
     return {"deviation_mwh": dev, "deviation_pct": 100.0 * dev / base if base else 0.0, "limits_mwh": (l1, l2), "parts": parts, "payable_inr": total, "regulation": REGULATION_AS_OF}
+
+
+def genco_block_payable(generator, block, injection_mw: float) -> float | None:
+    """Convert canonical ABT power to block energy and apply the chosen seller model."""
+    if generator.dsm_method == "GENERAL_SELLER_2024_MODEL":
+        result = general_seller_charge(block.schedule_mw / 4, injection_mw / 4, block.frequency_hz,
+                                       block.reference_rate_inr_kwh)
+        return result["payable_inr"]
+    if generator.dsm_method == "SOLAR_SELLER_2024_MODEL":
+        result = ws_seller_charge(block.schedule_mw / 4, injection_mw / 4, block.available_mw / 4,
+                                  block.reference_rate_inr_kwh, "solar", block.timestamp.date(), generator.ws_x_pct)
+        return result["payable_inr"]
+    return None

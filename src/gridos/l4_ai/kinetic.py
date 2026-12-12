@@ -19,6 +19,8 @@ from __future__ import annotations
 
 import time
 from dataclasses import dataclass, field
+from gridos.config import OperationMode
+from gridos.l1_twin.interlock import OperationBlocked, OperationInterlock
 
 from .cascade_protection import Action
 
@@ -57,13 +59,18 @@ class RecordingSink(CommandSink):
 class GooseTripSink(CommandSink):
     """Encodes breaker/isolation commands as GOOSE data-set changes (frames collected in ``frames``)."""
 
-    def __init__(self, publisher=None):
+    def __init__(self, publisher=None, *, operation_mode: OperationMode | None = None):
         from gridos.l1_twin.iec61850 import GoosePublisher
         self.pub = publisher or GoosePublisher("GRIDOS/LLN0$GO$kinetic", "GRIDOS/LLN0$kinetic", "kinetic")
         self.frames: list[bytes] = []
         self._n = 0
+        self._interlock = OperationInterlock.for_deployment(operation_mode)
 
     def send(self, cmd: Command) -> None:
+        self._interlock.check("iec61850_goose", cmd.kind, cmd.target, cmd.value)
+        self._encode(cmd)
+
+    def _encode(self, cmd: Command) -> None:
         self._n += 1
         trip = cmd.kind in ("OPEN_BREAKER", "ISOLATE_FEEDER")
         self.frames += self.pub.publish([trip, int(self._n)], time.time())
@@ -87,7 +94,11 @@ class KineticLoop:
             hist.append(t0)
             self._ops[target] = hist
         c = Command(kind, target, value, reason, (time.perf_counter() - t0) * 1e6)
-        self.sink.send(c)
+        try:
+            self.sink.send(c)
+        except OperationBlocked as exc:
+            self.refused.append((target, str(exc)))
+            return None
         self.log.append(c)
         return c
 
@@ -146,15 +157,22 @@ def measure_goose_loopback(n: int = 500, host: str = "127.0.0.1") -> dict:
     processing, and real GOOSE is a layer-2 Ethernet multicast (the PDU is identical, the carrier here is UDP).  Use it to size the software
     share of the budget, not to claim a field latency."""
     import socket
-    from gridos.l1_twin.iec61850 import decode_frame
+    from gridos.l1_twin.iec61850 import GoosePublisher, decode_frame
     from gridos.l4_ai.anomaly_trigger import Trigger
     from gridos.l4_ai.islanding import IslandPlan
+    if host != "127.0.0.1":
+        raise ValueError("GOOSE timing benchmark requires the IPv4 loopback address")
     rx = socket.socket(socket.AF_INET, socket.SOCK_DGRAM); rx.bind((host, 0)); rx.settimeout(1.0)
     tx = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     addr = rx.getsockname()
     plan = IslandPlan(frozenset({"B"}), [("A", "B", 120, 100)], 300, 480, 180, 0, {}, 0, 150, 150, 0.7, True, 1.0)
     act = Action(0.0, Trigger(0.0, "PHASE", "ACT", "A-B", 40.0, "REROUTE"), "ISLAND", plan, 180.0)
-    sink = GooseTripSink()
+    class LoopbackSink(GooseTripSink):
+        def send(self, cmd: Command) -> None:
+            self._encode(cmd)
+
+    publisher = GoosePublisher("GRIDOS/LLN0$GO$kinetic", "GRIDOS/LLN0$kinetic", "kinetic", simulation=True)
+    sink = LoopbackSink(publisher)
     loop = KineticLoop(sink, max_ops_per_min=10 ** 9)
     e2e, dec, lost = [], [], 0
     for _ in range(n):

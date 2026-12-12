@@ -7,7 +7,7 @@ name = "gridos"
 version = "0.8.0"
 description = "GRID-OS: National Energy Operating System (digital twin, DAG mesh, energy packet routing, AI coordination, national intelligence)"
 requires-python = ">=3.10"
-dependencies = ["numpy>=1.26", "scipy>=1.11", "networkx>=3.2", "scikit-learn>=1.4", "cryptography>=42", "pyyaml>=6", "joblib>=1.3"]
+dependencies = ["numpy>=1.26", "scipy>=1.11", "networkx>=3.2", "scikit-learn>=1.4", "cryptography>=42", "pyyaml>=6", "joblib>=1.3", "tomli>=2; python_version < '3.11'"]
 
 [project.optional-dependencies]
 yaml = ["pyyaml>=6"]
@@ -17,6 +17,7 @@ render = ["matplotlib>=3.8", "imageio>=2.34"]
 ns3 = ["ns3>=3.44"]
 pqc = ["kyber-py>=1.0", "liboqs-python>=0.10"]
 field = ["paho-mqtt>=2.0", "pymodbus>=3.6", "pyserial>=3.5"]
+opcua = ["asyncua>=1.1,<2"]
 hsm = ["PyKCS11>=1.5"]
 parquet = ["pandas>=2.0", "pyarrow>=14"]
 ml = ["xgboost>=2.0", "prophet>=1.1", "torch>=2.2", "pandas>=2.0"]
@@ -29,7 +30,7 @@ dev = ["pytest>=8", "hypothesis>=6.100", "httpx>=0.27", "pandapower>=2.14", "pyy
 gridos = "gridos.sim.cli:main"
 
 [tool.setuptools.package-data]
-gridos = ["api/static/*.html", "l1_twin/cases/*.json", "data/*", "data/real/*", "data/templates/*"]
+gridos = ["api/static/*.html", "api/static/app/index.html", "api/static/app/assets/*", "l1_twin/cases/*.json", "data/*", "data/real/*", "data/templates/*"]
 
 [tool.setuptools.packages.find]
 where = ["src"]

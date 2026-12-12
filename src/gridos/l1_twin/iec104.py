@@ -7,6 +7,8 @@ Not implemented: file transfer (120–126), counter interrogation, parameter com
 Verified against byte-exact examples of the standard's frames in tests/test_v4_l1.py (STARTDT/TESTFR/interrogation).
 """
 from __future__ import annotations
+from gridos.config import OperationMode
+from gridos.l1_twin.interlock import OperationBlocked, OperationInterlock
 
 import socket
 import struct
@@ -268,7 +270,9 @@ class LinkError(Exception):
 class Link:
     """Sequence numbering, acknowledgement windows and STARTDT/TESTFR handling for one side of a connection. Transport-agnostic: `send` receives encoded APDUs."""
 
-    def __init__(self, send: Callable[[bytes], None], k: int = K_WINDOW, w: int = W_WINDOW) -> None:
+    def __init__(self, send: Callable[[bytes], None], k: int = K_WINDOW, w: int = W_WINDOW, *,
+                 operation_mode: OperationMode | None = None) -> None:
+        self._interlock = OperationInterlock.for_deployment(operation_mode)
         self.send, self.k, self.w = send, k, w
         self.vs = self.vr = self.ack = 0                 # send seq, receive seq, last N(R) received from the peer
         self.active = False
@@ -279,6 +283,10 @@ class Link:
         return (self.vs - self.ack) & 0x7FFF
 
     def send_asdu(self, a: Asdu) -> None:
+        if a.cot == COT_ACT and a.type_id in (C_SC_NA_1, C_DC_NA_1, C_SE_NC_1, C_CS_NA_1):
+            point = a.objects[0] if a.objects else None
+            self._interlock.check("iec104", f"type_{a.type_id}", f"station:{a.common_addr}/{point.ioa if point else ''}",
+                                  point.value if point else None)
         if not self.active:
             raise LinkError("data transfer not started (STARTDT)")
         if self._outstanding() >= self.k:
@@ -348,8 +356,9 @@ class Outstation:
     that arrive with the S/E bit set are *selected* and must be followed by an execute for the same IOA within `select_timeout_s`."""
 
     def __init__(self, common_addr: int, link: Link, on_command: Callable[[int, float | int | bool], bool] | None = None, select_timeout_s: float = 10.0,
-                 now: Callable[[], float] = time.monotonic) -> None:
+                 now: Callable[[], float] = time.monotonic, *, operation_mode: OperationMode | None = None) -> None:
         self.ca, self.link, self.now = common_addr, link, now
+        self._interlock = OperationInterlock.for_deployment(operation_mode)
         self.points: dict[int, Point] = {}
         self.on_command = on_command or (lambda ioa, v: True)
         self.select_timeout = select_timeout_s
@@ -372,6 +381,10 @@ class Outstation:
             return self._reply(a, COT_ACTTERM)
         if a.type_id in (C_SC_NA_1, C_DC_NA_1, C_SE_NC_1) and a.cot == COT_ACT:
             o = a.objects[0]
+            try:
+                self._interlock.check("iec104", "select" if o.select else "operate", f"station:{self.ca}/{o.ioa}", o.value)
+            except OperationBlocked:
+                return self._reply(a, COT_ACTCON, True)
             if o.ioa not in self.points:
                 return self._reply(a, COT_UNKNOWN_IOA, True)
             if o.select:
